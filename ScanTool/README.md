@@ -39,7 +39,9 @@ A scan is laid out for paper. What the page did to the text is undone:
   it, with the picture above the label. What comes between — exercises,
   background pages — stays with the chapter before, as in print. Before the
   first label, and in a book without labels, each top-level heading starts
-  a chapter.
+  a chapter. After the last chapter, each appendix starts one, and so do
+  the notes, the bibliography, the acknowledgements and the page about the
+  author; a label there (*Chapter 3*) heads that chapter's notes, a section.
 
 The first picture is the cover. Emphasis, pipe tables and the few LaTeX
 symbols an OCR uses for bullets and boxes become plain elements.

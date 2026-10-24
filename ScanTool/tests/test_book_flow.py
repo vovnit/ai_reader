@@ -81,6 +81,19 @@ class FlowTests(unittest.TestCase):
             ["image", "label", "heading", "paragraph", "paragraph", "heading", "paragraph"],
         )
 
+    def test_after_the_chapters_each_appendix_and_the_notes_start_one(self):
+        pages = [
+            [block("text", "Глава 1", 1), block("title", "# Понять тревогу", 1), block("text", "Тревога.", 1)],
+            [block("title", "# Приложения", 2), block("title", "## Приложение А РЕЛАКСАЦИЯ", 2), block("text", "Лягте.", 2)],
+            [block("title", "# Приложение Б", 3), block("title", "# Глава 6. ОКР", 3), block("text", "Тест.", 3)],
+            [block("title", "# Список литературы", 4), block("title", "## Глава 1", 4), block("text", "Beck, 1985.", 4)],
+        ]
+
+        chapters = compose(pages)
+
+        self.assertEqual([chapter.title for chapter in chapters], ["Понять тревогу", "Приложения", "Приложение Б", "Список литературы"])
+        self.assertEqual([item.text for item in chapters[3].items], ["Список литературы", "Глава 1", "Beck, 1985."])
+
     def test_places_a_footnote_after_its_paragraph_with_a_link_the_apps_drop(self):
         pages = [[
             block("title", "# Livre", 1),

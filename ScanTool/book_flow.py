@@ -13,6 +13,16 @@ from furniture import kept_blocks
 from ocr_export import Block
 
 LABEL = re.compile(r"^(chapitre|chapter|capítulo|capitolo|kapitel|hoofdstuk|rozdział|глава)\s+\S+$", re.IGNORECASE)
+# What follows the last chapter. An appendix heading may go on with its
+# name; the others are the whole heading.
+BACK_MATTER = re.compile(
+    r"^(?:(?:appendix|appendices|annexes?|apéndices?|anexos?|appendici|appendice|anhang|bijlagen?|aneks|załącznik|приложени[ея])\b.*"
+    r"|notes|notas|note|anmerkungen|noten|przypisy|примечания"
+    r"|bibliograph[a-z]*|bibliografía|bibliografia|literatur|literatuur|библиография|литература|список литературы|references"
+    r"|acknowledg(?:e)?ments|remerciements|agradecimientos|ringraziamenti|danksagung|dankwoord|podziękowania|благодарности"
+    r"|about the author|à propos de l'auteur|sobre el autor|l'autore|über den autor|over de auteur|o autorze|об авторе)$",
+    re.IGNORECASE,
+)
 IMAGE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)")
 MARKER = re.compile(r"\s*(?:\$\^\{?(\d+)\}?\$|([⁰¹²³⁴⁵⁶⁷⁸⁹]+))")
 NOTE = re.compile(r"^\s*(\d+)\s*[.)]?\s+(.+)$")
@@ -101,6 +111,9 @@ class Composer:
         # Once a chapter has been labelled, a top-level heading no longer
         # opens one: it is a section of the chapter, such as its exercises.
         self.chapter_begun = False
+        # After the last chapter, each appendix, the notes and the like open
+        # one, and a label is a section: the notes to "Chapter 3".
+        self.back_matter = False
         self.chapters: List[Chapter] = []
 
     @property
@@ -131,7 +144,13 @@ class Composer:
             self.title = plain(item.text)
         if self.is_running_head(item.text):
             return
-        if LABEL.match(item.text):
+        if self.chapter_begun and BACK_MATTER.match(item.text):
+            self.back_matter = True
+            # "Appendices" over "Appendix A" is one chapter, not an empty one.
+            if any(kept.kind != "heading" for kept in self.chapter.items):
+                self.open_chapter(item.page).title = item.text
+            self.chapter.items.append(item)
+        elif LABEL.match(item.text) and not self.back_matter:
             self.add_label(item)
         elif self.chapters and not self.chapter.title:
             self.chapter.title = item.text
@@ -151,7 +170,7 @@ class Composer:
     def add_paragraph(self, text: str, page: int, notes: Dict[str, Item]) -> None:
         if len(text) < 80 and self.is_running_head(text):
             return
-        if LABEL.match(text):
+        if LABEL.match(text) and not self.back_matter:
             self.add_label(Item("label", text=text, page=page))
             return
         open_paragraph = is_open(self.chapter)
@@ -211,7 +230,9 @@ class Composer:
 def compose(pages: List[List[Block]], title: Optional[str] = None) -> List[Chapter]:
     """The book's chapters. A book that labels its chapters (Chapitre 1,
     Chapter 2…) starts one at each label; before the first, and in a book
-    without labels, each top-level heading starts one."""
+    without labels, each top-level heading starts one. After the labelled
+    chapters, so does each appendix, the notes, the bibliography and the
+    like."""
     composer = Composer(title)
     for page in pages:
         composer.add_page(kept_blocks(page))
