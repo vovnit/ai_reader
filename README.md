@@ -290,6 +290,10 @@ delete it only when done with the book, or running the command again pays for
 everything again. `--language`, `--endpoint`, `--model` and `--output` are there
 too, and `--endpoint mock://ai` tries it all for free.
 
+Claude Code, Codex and other AI harnesses can do it without an API key, their
+own agents writing the explanations: [`Skill/`](Skill/README.md) is a skill to
+install in them.
+
 This costs far more than a glossary, since every word is asked about rather
 than every form: very roughly 60 tokens a word — an estimate, not yet measured
 against a real model — so about 900,000 for a book of 14,000 words. It says

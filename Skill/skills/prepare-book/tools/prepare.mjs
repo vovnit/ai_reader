@@ -1,0 +1,1 @@
+../../../../AIReaderWeb/tools/prepare.mjs

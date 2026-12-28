@@ -173,6 +173,7 @@ The top level has one folder per thing that is built:
 | `Core/` | C++ both the iOS and Kindle apps compile: the sync document and JSON. |
 | `BrowserExtension/` | Chrome and Firefox: saves web pages as EPUBs into the sync folder. |
 | `DictionaryTool/` | Python: builds the bundled `dictionary.sqlite3` and other packs. |
+| `Skill/` | The `prepare-book` skill for Claude Code and other AI harnesses; its code is links into `AIReaderWeb/`, listed as a plugin in `.claude-plugin/marketplace.json`. |
 | `ScanTool/` | Python: makes an EPUB of a scanned book from its Mistral OCR export. |
 
 Build output, wherever it lands, is ignored by git, and so are the dictionary
@@ -243,6 +244,7 @@ conclusive than driving a UI, and cost nothing.
 | The browser extension | Load it unpacked in Chrome, or in Playwright's Chromium with `--load-extension`, against a local WebDAV server and page. `lib/zip.js`, `lib/epub.js` and `lib/names.js` also run under Node; the rest need a browser. |
 | Web logic (`AIReaderWeb/src` below the views) | `AIReaderWeb/build.sh check [book.epub]` (Node 22.12+); with `AIREADER_SYNC_URL` set, against a WebDAV server too. |
 | Preparing a book, or reading a prepared one | `AIReaderWeb/build.sh check`; then `AIReaderWeb/build.sh prepare book.epub --endpoint mock://ai` and `AIReaderKindle/build.sh check "book.prepared.epub"`, which counts the words a tap finds explained. |
+| `Skill/` | `claude plugin validate ./Skill`, then `Skill/install.sh <scratch folder>` and run the copied `tools/prepare.mjs`: it must work outside the repository. A file it needs outside `src` and `tools/prepare` needs a link of its own. |
 | The PDF page view | `AIReaderWeb/build.sh check` runs its logic with a stand-in PDF.js; the view itself in a browser, a PDF added on that page and its *PDF pages* opened from the reader's menu. iOS: `PagePassage` and `PDFPageText` with `swiftc`, the rest in the simulator. |
 | Web views | `AIReaderWeb/build.sh serve`, then `http://localhost:8080/?aiEndpoint=mock://ai&aiModel=mock-medium` in a browser. Sync from a page needs the server to allow its origin: `rclone serve webdav <dir> --addr 127.0.0.1:8765 --allow-origin http://localhost:8080`. |
 | `DictionaryTool/` | `python3 -m unittest discover -s tests -t .` from that folder. |

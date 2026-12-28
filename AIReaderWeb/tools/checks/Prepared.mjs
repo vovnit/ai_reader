@@ -15,6 +15,8 @@ import { ZipWriter } from "../../src/Support/ZipWriter.js";
 import { prepareBook } from "../prepare.mjs";
 import { runAgents, stretches } from "../prepare/Agents.mjs";
 import { explainPassage } from "../prepare/Explain.mjs";
+import { Book } from "../prepare/Book.mjs";
+import { answer, next } from "../prepare/ByHand.mjs";
 import { passagesOf } from "../prepare/Passages.mjs";
 import { mockAnswer, question, readAnswer } from "../prepare/Prompt.mjs";
 import { check } from "./Check.mjs";
@@ -102,10 +104,11 @@ async function checkService() {
   const settings = { endpoint: `http://127.0.0.1:${server.address().port}/v1`, model: "m", language: "Russian", apiKey: "good" };
   const [passage] = passagesOf(["Il avait l’air très content."], "fr");
   let waits = 0;
-  const entries = await explainPassage(settings, passage, () => waits++);
+  const free = () => new Set([1, 2, 3, 4, 5]);
+  const entries = await explainPassage(settings, passage, free(), () => waits++);
   check("a busy service is waited for, and asked again only about the words left out", waits === 1 && requests.length === 3
     && requests[2].text.endsWith("Объясни только слова с номерами: 4, 5.") && entries.flatMap((found) => found.words).join() === "1,2,3,4,5", JSON.stringify(entries));
-  const refused = await explainPassage({ ...settings, apiKey: "bad" }, passage, () => waits++).catch((error) => error);
+  const refused = await explainPassage({ ...settings, apiKey: "bad" }, passage, free(), () => waits++).catch((error) => error);
   check("a wrong token ends the run at once", refused?.status === 401 && waits === 1 && requests.length === 4, `${refused}`);
   server.closeAllConnections();
   server.close();
@@ -152,6 +155,29 @@ async function checkRun() {
     const names = (await ZipArchive.open(file)).names();
     check("the words are packed in the EPUB, a file a chapter, once", names[0] === "mimetype" && names.includes("a.xhtml")
       && names.filter((name) => name.startsWith("META-INF/aireader-words/")).join() === `${preparedPath(0)},${preparedPath(1)}`, names.join());
+
+    // The same book by agents that are the model themselves, a process a call.
+    const open = () => Book.open(book, join(folder, "hand.epub"), "Russian");
+    const byHand = await open();
+    const ids = (shown) => [...shown.matchAll(/^=== (.+)$/gm)].map(([, id]) => id);
+    const both = [1, 2].map((agent) => ids(next(byHand, agent, 2)));
+    check("two agents are handed different passages", both[0].length === 5 && both[1].length === 5 && !both[0].some((given) => both[1].includes(given)), both.join(" | "));
+    const [first] = byHand.passages;
+    const short = answer(byHand, JSON.stringify({ [first.id]: [{ w: [1, 2], lemma: "le petit", meaning: "маленький" }], "9:9": [] }));
+    check("an answer that leaves words out says which", short[0].startsWith(`${first.id}: still to explain: 3, 4, 5`) && short[1] === "9:9: no such passage", short.join(" | "));
+    check("the rest of the passage is asked for again", next(await open(), 1, 2).includes("Объясни только слова с номерами: 3, 4, 5"));
+    check("an answer that is not JSON keeps nothing", (() => { try { answer(byHand, "{oops"); } catch (error) { return error.message.includes("nothing was kept"); } })());
+    for (const agent of [1, 2]) {
+      // Bounded, so that answers going astray fail the check rather than hang it.
+      for (let turn = 0; turn < 20; turn++) {
+        const shown = next(await open(), agent, 2);
+        const parts = shown.split(/^=== /m).slice(1).map((part) => [part.slice(0, part.indexOf("\n")), JSON.parse(mockAnswer(part)).entries]);
+        answer(await open(), JSON.stringify(Object.fromEntries(parts)));
+      }
+    }
+    const finished = await open();
+    await finished.pack();
+    check("between them they explain every word", finished.wordsLeft === 0 && (await ZipArchive.open(await openAsBlob(finished.output))).has(preparedPath(1)), `${finished.wordsLeft} left`);
 
     // Read back the way the reader does, with no model to ask.
     env.settings.saveAi({ ...settings, endpoint: "http://127.0.0.1:9" });

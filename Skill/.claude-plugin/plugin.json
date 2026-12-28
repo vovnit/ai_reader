@@ -1,0 +1,6 @@
+{
+  "name": "aireader",
+  "description": "Prepares an EPUB for AIReader: parallel agents explain every word where it stands",
+  "author": { "name": "vovnit" },
+  "repository": "https://github.com/vovnit/ai_reader"
+}

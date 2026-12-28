@@ -47,17 +47,22 @@ export function question(passage, missing = null) {
 
 const clean = (value) => (typeof value === "string" ? value.split(/\s+/).filter(Boolean).join(" ") : "");
 
+/** The entries in a reply, or null when it cannot be read; `free` as in `readEntries`. */
+export function readAnswer(content, free) {
+  try {
+    return readEntries(JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)).entries, free);
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The answer's entries, `{ words, lemma, form_note, meaning }`, or null when
- * it cannot be read. `free` is the set of numbers not explained yet; the
+ * The entries as `{ words, lemma, form_note, meaning }`, or null when `items`
+ * is no list. `free` is the set of numbers not explained yet; the
  * ones an entry takes are removed from it, so no word gets two. An entry
  * that breaks the rules is left out, and its words stay free.
  */
-export function readAnswer(content, free) {
-  let items = null;
-  try {
-    items = JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)).entries;
-  } catch {}
+export function readEntries(items, free) {
   if (!Array.isArray(items)) return null;
 
   const entries = [];

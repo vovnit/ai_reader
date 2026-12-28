@@ -28,13 +28,12 @@ async function ask(settings, text, waiting) {
   }
 }
 
-/** The passage's entries, or null when no answer could be read. Throws when the service cannot be used; `waiting(error)` is told of a refusal that may pass. */
-export async function explainPassage(settings, passage, waiting = () => {}) {
-  const free = new Set(passage.words.map((_, index) => index + 1));
-  let entries = null;
+/** Entries for the words of a passage numbered in `free`; what is left in it afterwards got none. Throws when the service cannot be used; `waiting(error)` is told of a refusal that may pass. */
+export async function explainPassage(settings, passage, free, waiting = () => {}) {
+  const entries = [];
   for (let round = 0; round < rounds && free.size; round++) {
-    const found = readAnswer(await ask(settings, question(passage, entries ? [...free] : null), waiting), free);
-    if (found) entries = [...(entries ?? []), ...found];
+    const missing = free.size < passage.words.length ? [...free] : null;
+    entries.push(...(readAnswer(await ask(settings, question(passage, missing), waiting), free) ?? []));
   }
-  return entries?.length ? entries : null;
+  return entries;
 }

@@ -4,84 +4,99 @@
 // explanations for a tapped word before asking the model.
 //
 //   MISTRAL_API_KEY=... node tools/prepare.mjs book.epub --agents 8
-import { openAsBlob } from "node:fs";
-import { rename, writeFile } from "node:fs/promises";
+//
+// Agents that are a model themselves need no endpoint: they use the
+// commands `rules`, `next`, `answer`, `status` and `pack` (ByHand.mjs).
+import { text } from "node:stream/consumers";
 import { parseArgs } from "node:util";
-import { loadDocument } from "../src/Services/EpubLoader.js";
 import { defaultAi } from "../src/Services/Settings.js";
 import { runAgents } from "./prepare/Agents.mjs";
+import { Book } from "./prepare/Book.mjs";
+import { answer, next, rules } from "./prepare/ByHand.mjs";
 import { explainPassage } from "./prepare/Explain.mjs";
-import { packBook, preparedFiles } from "./prepare/Pack.mjs";
-import { passagesOf } from "./prepare/Passages.mjs";
-import { Progress } from "./prepare/Progress.mjs";
 import { tokensPerWord } from "./prepare/Prompt.mjs";
 
-const usage = `usage: prepare.mjs book.epub [--agents 4] [--output "book.prepared.epub"]
-                   [--language Russian] [--endpoint https://…/v1] [--model name]
-The token is read from MISTRAL_API_KEY. --endpoint mock://ai costs nothing.`;
+const usage = `usage: prepare.mjs book.epub [--agents 4] [--endpoint https://…/v1] [--model name]
+The token is read from MISTRAL_API_KEY. --endpoint mock://ai costs nothing.
 
-/** Prepares `book` into `output`; returns how many words are still without an explanation. */
-export async function prepareBook({ book, output, agents, settings, stop, log = console.error }) {
-  const epub = await openAsBlob(book);
-  const document = await loadDocument(epub, { withImages: false });
-  const chapters = document.chapters.map((chapter) => chapter.text);
-  const passages = passagesOf(chapters, document.language);
-  // Kept when the book is finished too: run again, the command asks nothing.
-  const progress = new Progress(`${output}.progress`, settings.language);
-  const pending = passages.filter((passage) => !progress.entries(passage));
-  const wordsOf = (list) => list.reduce((sum, passage) => sum + passage.words.length, 0);
-  const left = wordsOf(pending);
-  log(`${wordsOf(passages)} words, ${left} to explain in ${pending.length} passages with ${agents} agents: `
-    + `very roughly ${(left * tokensPerWord).toLocaleString("en")} tokens with ${settings.model}.`);
+Without an endpoint, for agents that explain the words themselves:
+       prepare.mjs rules                                 what to answer, and how
+       prepare.mjs next book.epub --agent 3 --agents 8   the next passages of agent 3
+       prepare.mjs answer book.epub < answer.json        checks an answer and keeps it
+       prepare.mjs status book.epub                      how much is left
+       prepare.mjs pack book.epub                        writes the prepared book
+
+Every form takes --language Russian and --output book.prepared.epub; give the same ones each time.`;
+
+/** Prepares `path` into `output` with the model in `settings`; returns how many words are still without an explanation. */
+export async function prepareBook({ book: path, output, agents, settings, stop, log = console.error }) {
+  const book = await Book.open(path, output, settings.language);
+  const pending = book.pending();
+  log(`${book.words} words, ${book.wordsLeft} to explain in ${pending.length} passages with ${agents} agents: `
+    + `very roughly ${(book.wordsLeft * tokensPerWord).toLocaleString("en")} tokens with ${settings.model}.`);
 
   let done = 0;
   let failure = null;
   await runAgents(agents, pending, async (passage, agent) => {
-    const entries = await explainPassage(settings, passage, (error) => log(`agent ${agent + 1} waits: ${error.message}`));
-    if (entries) progress.add(passage, entries);
+    const free = book.left(passage);
+    const entries = await explainPassage(settings, passage, free, (error) => log(`agent ${agent + 1} waits: ${error.message}`));
+    if (entries.length) book.add(passage, entries);
     done++;
-    log(`${done}/${pending.length}  agent ${agent + 1}, chapter ${passage.chapter + 1}${entries ? "" : ": the answer could not be read"}`);
+    log(`${done}/${pending.length}  agent ${agent + 1}, chapter ${passage.chapter + 1}${free.size ? `: ${free.size} words got no explanation` : ""}`);
   }, stop).catch((error) => (failure = error));
 
-  if (failure && passages.every((passage) => !progress.entries(passage))) throw failure;
-  // Packed even when unfinished: what is explained can be read already.
-  const packed = await packBook(epub, preparedFiles(chapters, passages, (passage) => progress.entries(passage), settings.language));
-  await writeFile(`${output}.part`, packed.stream());
-  await rename(`${output}.part`, output);
+  if (failure && book.wordsLeft === book.words) throw failure;
+  await book.pack();
   if (failure) throw failure;
-  const explained = passages.flatMap((passage) => progress.entries(passage) ?? []).reduce((sum, entry) => sum + entry.words.length, 0);
-  return wordsOf(passages) - explained;
+  return book.wordsLeft;
 }
 
-async function main() {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
-    options: {
-      agents: { type: "string", default: "4" },
-      output: { type: "string" },
-      language: { type: "string", default: defaultAi.language },
-      endpoint: { type: "string", default: defaultAi.endpoint },
-      model: { type: "string", default: defaultAi.model },
-    },
-  });
-  const [book] = positionals;
-  const agents = Number(values.agents);
-  if (positionals.length !== 1 || !Number.isInteger(agents) || agents < 1) {
-    console.error(usage);
-    process.exitCode = 1;
-    return;
-  }
-  const output = values.output ?? `${book.replace(/\.epub$/i, "")}.prepared.epub`;
+async function prepareWithModel(path, output, agents, values) {
   const settings = { ...defaultAi, endpoint: values.endpoint, model: values.model, language: values.language, apiKey: process.env.MISTRAL_API_KEY ?? "" };
-
   const stop = { requested: false };
   // Once: a second Ctrl-C ends it at once.
   process.once("SIGINT", () => {
     stop.requested = true;
     console.error("Stopping once the answers on their way are in.");
   });
-  const missing = await prepareBook({ book, output, agents, settings, stop });
-  console.error(`Wrote ${output}.${missing ? ` ${missing} words have no explanation${stop.requested ? "; run again to continue" : ""}.` : ""}`);
+  const missing = await prepareBook({ book: path, output, agents, settings, stop });
+  console.error(`Wrote ${output}.${missing ? ` ${missing} words have no explanation; run again to ask about them.` : ""}`);
+}
+
+const commands = {
+  next: (book, { agent, agents }) => next(book, agent, agents) || "This stretch is done.",
+  answer: async (book) => answer(book, await text(process.stdin)).join("\n"),
+  status: (book) => `${book.words} words in ${book.passages.length} passages; ${book.wordsLeft} words in ${book.pending().length} passages to explain.`,
+  pack: async (book) => {
+    await book.pack();
+    return `Wrote ${book.output}.${book.wordsLeft ? ` ${book.wordsLeft} words have no explanation yet.` : ""}`;
+  },
+};
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      agents: { type: "string", default: "4" },
+      agent: { type: "string", default: "1" },
+      output: { type: "string" },
+      language: { type: "string", default: defaultAi.language },
+      endpoint: { type: "string", default: defaultAi.endpoint },
+      model: { type: "string", default: defaultAi.model },
+    },
+  });
+  if (positionals.join() === "rules") return console.log(rules(values.language));
+  const command = Object.hasOwn(commands, positionals[0]) ? positionals.shift() : null;
+  const [path] = positionals;
+  const [agent, agents] = [Number(values.agent), Number(values.agents)];
+  if (positionals.length !== 1 || !Number.isInteger(agents) || !Number.isInteger(agent) || agent < 1 || agent > agents) {
+    console.error(usage);
+    process.exitCode = 1;
+    return;
+  }
+  const output = values.output ?? `${path.replace(/\.epub$/i, "")}.prepared.epub`;
+  if (!command) return prepareWithModel(path, output, agents, values);
+  console.log(await commands[command](await Book.open(path, output, values.language), { agent, agents }));
 }
 
 if (import.meta.main) {

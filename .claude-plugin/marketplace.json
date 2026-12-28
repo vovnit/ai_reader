@@ -1,0 +1,12 @@
+{
+  "name": "aireader",
+  "description": "Tools for AIReader, an e-book reader for books in a language you are learning",
+  "owner": { "name": "vovnit" },
+  "plugins": [
+    {
+      "name": "aireader",
+      "source": "./Skill",
+      "description": "Prepares an EPUB for AIReader: parallel agents explain every word where it stands"
+    }
+  ]
+}
