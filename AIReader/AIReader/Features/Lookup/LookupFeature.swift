@@ -1,11 +1,12 @@
 import ComposableArchitecture
 import Foundation
 
-/// One word lookup: read the cache, otherwise ask the explainer and store the
-/// answer. The dictionary's own entry for the lemma comes with it, so the
-/// reader can see what the answer was drawn from; from here the word can be
-/// X-rayed in the book or talked over with the model. When the model cannot
-/// be asked, the dictionaries answer alone.
+/// One word lookup: what the book was prepared with for this very place, then
+/// the cache, otherwise ask the explainer; and store the answer. The
+/// dictionary's own entry for the lemma comes with it, so the reader can see
+/// what the answer was drawn from; from here the word can be X-rayed in the
+/// book or talked over with the model. When the model cannot be asked, the
+/// dictionaries answer alone.
 @Reducer
 struct LookupFeature {
     @Reducer
@@ -57,6 +58,7 @@ struct LookupFeature {
     @Dependency(\.lookupCacheClient) var cache
     @Dependency(\.dictionaryClient) var dictionary
     @Dependency(\.dismiss) var dismiss
+    @Dependency(\.preparedWordsClient) var preparedWords
     @Dependency(\.speechClient) var speech
     @Dependency(\.wordExplainerClient) var explainer
 
@@ -68,7 +70,17 @@ struct LookupFeature {
                 let context = state.context
                 let scope = state.scope
                 return .run { send in
-                    if let cached = await cache.cached(context: context) {
+                    let cached = await cache.cached(context: context)
+                    if let place = context.place, let prepared = await preparedWords.explanation(place: place) {
+                        // The cache is also the list of words met: a prepared
+                        // word joins it too.
+                        if cached?.meaning != prepared.meaning {
+                            await cache.save(context: context, explanation: prepared)
+                        }
+                        await send(.explained(prepared, entry: await dictionary.articles(lemma: prepared.lemma)))
+                        return
+                    }
+                    if let cached {
                         await send(.explained(cached, entry: await dictionary.articles(lemma: cached.lemma)))
                         return
                     }

@@ -148,7 +148,7 @@ the EPUB declares. On-device, free.
   that instead.
 - *Display* — type size, face, line spacing and margins. Changes re-render and
   repaginate immediately, without re-reading the EPUB.
-- *Offline glossary* — below.
+- *Offline glossary* — [below](#dictionaries).
 - *PDF pages* — for a book made from a PDF on this device, its pages as
   printed (above).
 
@@ -262,6 +262,44 @@ for, and the next asks only about the rest. Before it starts it says how many
 words there are and roughly how many tokens they will take.
 [`DictionaryTool/book_glossary.py`](DictionaryTool/README.md#book-glossaries)
 writes the same glossary on a computer, as a word list to add like any other.
+
+### Preparing a whole book
+
+A glossary has one definition per word form for the whole book. Preparing a
+book goes further: every word is explained *where it stands*, so the same word
+can mean one thing on page 10 and another on page 200, and words that only make
+sense together — *avoir l'air*, *a mangé*, *ne … pas* — are one entry of two to
+four words, found from any of them. The explanations are packed into a copy of
+the EPUB, so there is one file to move, and it syncs like any other book. It
+runs on a computer with Node 22.12 or later:
+
+```bash
+MISTRAL_API_KEY=... AIReaderWeb/build.sh prepare book.epub --agents 8
+```
+
+writes `book.prepared.epub` beside the book. `--agents` (4 unless given) is
+how many work at once. Each begins with its own stretch, spread evenly from the
+first page to the last, and goes through it in order; one that finishes takes
+half of the longest stretch left. No passage is ever asked about twice, however
+many there are. More agents finish sooner but cost the same; when the service
+limits the rate, they wait and go on.
+
+Ctrl-C stops it, with what is answered so far already packed and readable; the
+same command continues. The answers are kept in `book.prepared.epub.progress`:
+delete it only when done with the book, or running the command again pays for
+everything again. `--language`, `--endpoint`, `--model` and `--output` are there
+too, and `--endpoint mock://ai` tries it all for free.
+
+This costs far more than a glossary, since every word is asked about rather
+than every form: very roughly 60 tokens a word — an estimate, not yet measured
+against a real model — so about 900,000 for a book of 14,000 words. It says
+its estimate as it starts.
+
+Add the prepared book in place of the original; on the Kindle, copy it over the
+old file under the same name to keep the place in it. A tapped word then shows
+its prepared explanation at once, without a network, before the cache or the
+model is asked. Words it lacks are looked up as before, and so are words tapped
+in *PDF pages*, whose text is the PDF's own.
 
 ## The model
 

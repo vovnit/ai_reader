@@ -1,0 +1,176 @@
+// A prepared book: finding a word's entry by its place — the Kindle check's
+// cases, with the same expectations — then the preparation itself: how the
+// agents share a book, how an answer is read, and a run against the mock
+// that stops, resumes and is read back through a lookup.
+import { createServer } from "node:http";
+import { mkdtempSync, openAsBlob, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { preparedExplanation, preparedPath } from "../../src/Domain/Reading/PreparedChapter.js";
+import { LookupFeature } from "../../src/Features/Lookup/LookupFeature.js";
+import { ReaderFeature } from "../../src/Features/Reader/ReaderFeature.js";
+import { mockEndpoint } from "../../src/Services/Settings.js";
+import { ZipArchive } from "../../src/Support/ZipArchive.js";
+import { ZipWriter } from "../../src/Support/ZipWriter.js";
+import { prepareBook } from "../prepare.mjs";
+import { runAgents, stretches } from "../prepare/Agents.mjs";
+import { explainPassage } from "../prepare/Explain.mjs";
+import { passagesOf } from "../prepare/Passages.mjs";
+import { mockAnswer, question, readAnswer } from "../prepare/Prompt.mjs";
+import { check } from "./Check.mjs";
+import { freshEnv } from "./Env.mjs";
+
+const entry = (at, lemma, meaning) => ({ at, lemma, form_note: "", meaning });
+const sample = {
+  language: "Russian",
+  paragraphs: [
+    { letters: "Oui", entries: [entry([[0, 3]], "oui", "первое")] },
+    { letters: "Ilnavaitpaslairgai", entries: [entry([[2, 8], [8, 11]], "ne pas avoir", "не имел"), entry([[11, 15]], "l'air", "вид")] },
+    { letters: "Oui", entries: [entry([[0, 3]], "oui", "второе")] },
+  ],
+};
+const text = "— Oui.\nIl n’avait pas l’air gai.\n«\u00A0Oui\u00A0!\u00A0»\nNon.";
+const meaningOf = (word, from = 0) => {
+  const start = text.indexOf(word, from);
+  return preparedExplanation(sample, text, start, start + word.length)?.meaning;
+};
+
+function checkPlaces() {
+  check("a prepared word is found by its place", meaningOf("n’avait") === "не имел" && meaningOf("l’air") === "вид", `${meaningOf("n’avait")} ${meaningOf("l’air")}`);
+  check("any word of an expression finds it, however the app splits words", meaningOf("avait") === "не имел" && meaningOf("pas") === "не имел" && meaningOf("air") === "вид");
+  check("the same words elsewhere in the chapter are another place", meaningOf("Oui") === "первое" && meaningOf("Oui", 10) === "второе");
+  check("a word not prepared is not found", meaningOf("gai") === undefined && meaningOf("Non") === undefined);
+}
+
+async function checkAgents() {
+  check("agents begin spread through the book", JSON.stringify(stretches([1, 2, 3, 4, 5, 6, 7], 3)) === "[[1,2],[3,4,5],[6,7]]", JSON.stringify(stretches([1, 2, 3, 4, 5, 6, 7], 3)));
+  const items = Array.from({ length: 40 }, (_, index) => index);
+  for (const count of [1, 3, 8, 60]) {
+    const seen = [];
+    let running = 0;
+    let most = 0;
+    await runAgents(count, items, async (item, agent) => {
+      most = Math.max(most, ++running);
+      // The first agent is slow, so the others must take over from it.
+      await new Promise((resolve) => setTimeout(resolve, agent === 0 ? 4 : 1));
+      running--;
+      seen.push(item);
+    });
+    check(`${count} agents do every passage once`, seen.sort((a, b) => a - b).join() === items.join() && most <= count, `${seen.length} done, ${most} at once`);
+  }
+  let begun = 0;
+  const error = await runAgents(4, items, async () => {
+    begun++;
+    throw new Error("no");
+  }).catch((failure) => failure);
+  check("a failure stops every agent", error?.message === "no" && begun === 4, `${begun}`);
+}
+
+function checkPassages() {
+  const [first] = passagesOf(["Il n’avait pas 3 ans.\nOui."], "fr");
+  check("a passage numbers its words, not its numbers", first.text === "Il[1] n’avait[2] pas[3] 3 ans[4].\nOui[5].", first.text);
+  check("a word's place is counted in letters", JSON.stringify(first.words[3]) === '{"paragraph":0,"at":[12,15]}' && first.words[4].paragraph === 1, JSON.stringify(first.words));
+  const long = passagesOf([`${"Le petit chat dort bien. ".repeat(30)}\n${"mot ".repeat(200)}`], "fr");
+  check("passages end with a sentence, and cut one only when it is too long", long.slice(0, 2).every((passage) => passage.words.length === 60)
+    && long.reduce((sum, passage) => sum + passage.words.length, 0) === 350 && long.every((passage) => passage.words.length <= 90), long.map((passage) => passage.words.length).join());
+  check("a later passage is shown what came before", long[1].before.endsWith("dort bien.") && question(long[1]).startsWith("Перед отрывком"));
+
+  const free = new Set([1, 2, 3, 4, 5, 6]);
+  const entries = readAnswer('```json\n{"entries": [{"w": [3, 1], "lemma": "ne pas", "form_note": "", "meaning": " a\\n b "}, {"w": [3], "lemma": "x", "meaning": "taken"},'
+    + '{"w": 2, "lemma": "avoir", "meaning": "иметь"}, {"w": [4, 5, 6, 7, 8], "lemma": "x", "meaning": "too long"}, {"w": [9], "lemma": "x", "meaning": "no such"}, {"w": [4], "lemma": "x"}]}\n```', free);
+  check("an answer is read, and what breaks the rules is asked again", entries.length === 2 && entries[0].words.join() === "1,3" && entries[0].meaning === "a b"
+    && [...free].join() === "4,5,6", `${JSON.stringify(entries)} ${[...free]}`);
+  check("an unreadable answer is no answer", readAnswer("Sorry", new Set([1])) === null);
+}
+
+/** A service that is busy at first, then leaves words out of its first answer. */
+async function checkService() {
+  const requests = [];
+  const server = createServer(async (request, response) => {
+    let body = "";
+    for await (const part of request) body += part;
+    const { messages, max_tokens } = JSON.parse(body);
+    const text = messages[1].content;
+    requests.push({ text, max_tokens, token: request.headers.authorization });
+    const status = request.headers.authorization !== "Bearer good" ? 401 : requests.length === 1 ? 429 : 200;
+    const whole = JSON.parse(mockAnswer(text));
+    const content = JSON.stringify({ entries: requests.length === 2 ? whole.entries.slice(0, 2) : whole.entries });
+    response.writeHead(status, { "Content-Type": "application/json" });
+    response.end(JSON.stringify(status === 200 ? { choices: [{ message: { role: "assistant", content } }] } : { message: "no" }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const settings = { endpoint: `http://127.0.0.1:${server.address().port}/v1`, model: "m", language: "Russian", apiKey: "good" };
+  const [passage] = passagesOf(["Il avait l’air très content."], "fr");
+  let waits = 0;
+  const entries = await explainPassage(settings, passage, () => waits++);
+  check("a busy service is waited for, and asked again only about the words left out", waits === 1 && requests.length === 3
+    && requests[2].text.endsWith("Объясни только слова с номерами: 4, 5.") && entries.flatMap((found) => found.words).join() === "1,2,3,4,5", JSON.stringify(entries));
+  const refused = await explainPassage({ ...settings, apiKey: "bad" }, passage, () => waits++).catch((error) => error);
+  check("a wrong token ends the run at once", refused?.status === 401 && waits === 1 && requests.length === 4, `${refused}`);
+  server.closeAllConnections();
+  server.close();
+}
+
+async function madeBook() {
+  const zip = new ZipWriter();
+  await zip.add("mimetype", "application/epub+zip", { compress: false });
+  await zip.add("META-INF/container.xml", '<container><rootfiles><rootfile full-path="content.opf"/></rootfiles></container>');
+  await zip.add("content.opf", `<package><metadata><dc:title>Le Livre</dc:title></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>
+<item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>`);
+  const prose = "Le petit prince regarda les étoiles et dit que la nuit était belle. ".repeat(30);
+  for (const name of ["a", "b"]) await zip.add(`${name}.xhtml`, `<html><body><p>${prose}</p><p>Il avait l’air content.</p></body></html>`);
+  return zip.finish();
+}
+
+async function checkRun() {
+  const folder = mkdtempSync(join(tmpdir(), "aireader-prepare-"));
+  try {
+    const book = join(folder, "livre.epub");
+    const output = join(folder, "out.epub");
+    writeFileSync(book, Buffer.from(await (await madeBook()).arrayBuffer()));
+    const env = await freshEnv();
+    const settings = { ...env.settings.ai(), endpoint: mockEndpoint };
+    const stop = { requested: false };
+    const lines = [];
+    const run = (log) => prepareBook({ book, output, agents: 3, settings, stop, log });
+    const left = await run((line) => {
+      lines.push(line);
+      if (line.startsWith("2/")) stop.requested = true;
+    });
+    const answered = readFileSync(`${output}.progress`, "utf8").trim().split("\n").length;
+    check("a stopped preparation keeps what was answered", left > 0 && answered >= 2 && answered <= 4, `${left} words left, ${answered} passages answered`);
+    stop.requested = false;
+    lines.length = 0;
+    const missing = await run((line) => lines.push(line));
+    const passages = readFileSync(`${output}.progress`, "utf8").trim().split("\n").map((line) => JSON.parse(line).id);
+    check("the next run asks only about the rest", missing === 0 && lines.length - 1 + answered === passages.length && new Set(passages).size === passages.length, lines[0]);
+    lines.length = 0;
+    await run((line) => lines.push(line));
+    check("a finished book asks nothing more", lines.length === 1 && lines[0].includes(" 0 to explain"), lines.join(" | "));
+
+    const file = await openAsBlob(output);
+    const names = (await ZipArchive.open(file)).names();
+    check("the words are packed in the EPUB, a file a chapter, once", names[0] === "mimetype" && names.includes("a.xhtml")
+      && names.filter((name) => name.startsWith("META-INF/aireader-words/")).join() === `${preparedPath(0)},${preparedPath(1)}`, names.join());
+
+    // Read back the way the reader does, with no model to ask.
+    env.settings.saveAi({ ...settings, endpoint: "http://127.0.0.1:9" });
+    const id = await env.library.add({ title: "Le Livre", author: "", language: "fr" }, file, null);
+    const reader = new ReaderFeature(env, await env.library.find(id), { chapter: 1, offset: 0 });
+    await reader.load();
+    const lookup = new LookupFeature(env, reader.wordAt(reader.chapterText.indexOf("content")));
+    await lookup.start();
+    check("a tapped word is explained from the book, without the model", lookup.explanation?.meaning === "«content» на этом месте (макет)" && !lookup.error, lookup.error || lookup.explanation?.meaning);
+    check("a prepared word joins the words met", (await env.lookups.all(id)).some((met) => met.word === "content"));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+export async function checkPrepared() {
+  checkPlaces();
+  await checkAgents();
+  checkPassages();
+  await checkService();
+  await checkRun();
+}

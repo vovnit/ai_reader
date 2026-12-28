@@ -168,14 +168,10 @@ void touched(Screen* screen, const Swipe::Touch& touch) {
         ? EinkDisplay::Slide::Right : EinkDisplay::Slide::Left;
     screen->turnPage(direction, [&] { tap = screen->feature.tapAt(touch.x, touch.y); });
     if (tap.kind == ReaderFeature::Tap::Kind::Word) {
-        LookupContext context{
-            tap.selection.word, tap.selection.sentence,
-            screen->feature.language(), screen->feature.book().id,
-        };
         // The model may read around the word's sentence rather than the page.
         ReaderLink around = link(screen->env, screen->navigator, screen->feature);
         around.scope = screen->feature.scope(tap.selection);
-        LookupView::open(screen->env, screen->navigator, context, around);
+        LookupView::open(screen->env, screen->navigator, screen->feature.lookupContext(tap.selection), around);
     }
 }
 

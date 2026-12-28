@@ -10,10 +10,11 @@
 #include <optional>
 #include <string>
 
-/// One word lookup: read the cache, otherwise ask the explainer and store the
-/// answer. The dictionary's own entry for the lemma comes with it, so the
-/// reader can see what the answer was drawn from. When the model cannot be
-/// asked, the dictionaries answer alone.
+/// One word lookup: what the book was prepared with for this very place, then
+/// the cache, otherwise ask the explainer; and store the answer. The
+/// dictionary's own entry for the lemma comes with it, so the reader can see
+/// what the answer was drawn from. When the model cannot be asked, the
+/// dictionaries answer alone.
 class LookupFeature {
 public:
     /// `scope` is what the model may search while explaining; none from a
@@ -41,4 +42,8 @@ private:
     std::optional<WordExplanation> explanation_;
     std::vector<DictionaryLookup::Article> entry_;
     std::string error_;
+
+    /// The cache, then the model.
+    void ask();
+    void explained(const WordExplanation& explanation, std::vector<DictionaryLookup::Article> entry);
 };

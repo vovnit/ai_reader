@@ -6,6 +6,7 @@ import { DictionaryPacks } from "../Services/DictionaryPacks.js";
 import { GroupStore } from "../Services/GroupStore.js";
 import { LibraryStore } from "../Services/LibraryStore.js";
 import { LookupCache } from "../Services/LookupCache.js";
+import { PreparedWords } from "../Services/PreparedWords.js";
 import { SettingsStore } from "../Services/Settings.js";
 import { SyncFileStore } from "../Services/SyncFileStore.js";
 
@@ -13,8 +14,10 @@ import { SyncFileStore } from "../Services/SyncFileStore.js";
 export function makeEnv({ db, storage, run = {}, bundled }) {
   const lookups = new LookupCache(db);
   const dictionary = new DictionaryDatabase(db, bundled);
+  const library = new LibraryStore(db);
   return {
-    library: new LibraryStore(db),
+    library,
+    prepared: new PreparedWords(library),
     groups: new GroupStore(db),
     lookups,
     cards: new CardStore(db, lookups),

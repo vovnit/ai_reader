@@ -156,7 +156,8 @@ export class ReaderFeature extends Feature {
   wordAt(offset) {
     const selection = selectionAt(this.chapterText, offset, this.language);
     if (!selection) return null;
-    return { ...selection, language: this.language, bookId: this.book.id };
+    const place = { chapter: this.chapter, text: this.chapterText, start: selection.start, end: selection.end };
+    return { ...selection, language: this.language, bookId: this.book.id, place };
   }
 
   #showChapter(chapter, anchor) {

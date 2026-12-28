@@ -107,6 +107,7 @@ domain = files(
   'src/Domain/Reading/BookWords.cpp',
   'src/Domain/Reading/Illustrations.cpp',
   'src/Domain/Reading/Paginator.cpp',
+  'src/Domain/Reading/PreparedChapter.cpp',
   'src/Domain/Reading/WordContext.cpp',
   'src/Domain/Search/BookSearch.cpp',
 )
@@ -132,6 +133,7 @@ services = files(
   'src/Services/Migrations.cpp',
   'src/Services/Paths.cpp',
   'src/Services/PdfImporter.cpp',
+  'src/Services/PreparedWords.cpp',
   'src/Services/RequestQuirkStore.cpp',
   'src/Services/Settings.cpp',
   'src/Services/Sync.cpp',

@@ -1,7 +1,8 @@
-// One word lookup: read the cache, otherwise ask the explainer and store
-// the answer. The dictionary's own entry for the lemma comes with it, so
-// the reader can see what the answer was drawn from. When the model cannot
-// be asked, the dictionaries answer alone.
+// One word lookup: what the book was prepared with for this very place,
+// then the cache, otherwise ask the explainer; and store the answer. The
+// dictionary's own entry for the lemma comes with it, so the reader can see
+// what the answer was drawn from. When the model cannot be asked, the
+// dictionaries answer alone.
 import { toolsFor } from "../../App/Env.js";
 import { explainWord } from "../../Services/WordExplainer.js";
 import { Feature } from "../Common/Feature.js";
@@ -13,7 +14,7 @@ export class LookupFeature extends Feature {
   error = "";
   #env;
 
-  /** `context` is `{ word, sentence, language, bookId }`; `scope` what the model may search, if a book is open. */
+  /** `context` is `{ word, sentence, language, bookId }`, with the word's `place` when it is in an open book; `scope` what the model may search, if a book is open. */
   constructor(env, context, scope = {}) {
     super();
     this.#env = env;
@@ -25,8 +26,10 @@ export class LookupFeature extends Feature {
     const tools = await toolsFor(this.#env, this.scope);
     try {
       const cached = await this.#env.lookups.cached(this.context);
-      this.explanation = cached ?? (await explainWord(this.context.word, this.context.sentence, this.#env.settings.ai(), tools));
-      if (!cached) await this.#env.lookups.save(this.context, this.explanation);
+      const prepared = await this.#env.prepared.explanation(this.context);
+      this.explanation = prepared ?? cached ?? (await explainWord(this.context.word, this.context.sentence, this.#env.settings.ai(), tools));
+      // The cache is also the list of words met: a prepared word joins it too.
+      if (!cached || cached.meaning !== this.explanation.meaning) await this.#env.lookups.save(this.context, this.explanation);
       this.entry = await this.#env.dictionary.articlesFor(this.explanation.lemma, tools.packs);
     } catch (error) {
       this.error = error.message;

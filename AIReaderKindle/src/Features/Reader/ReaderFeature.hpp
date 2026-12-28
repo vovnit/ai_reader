@@ -78,6 +78,8 @@ public:
     ReadingScope scope() const;
     /// The same, around the sentence of a word looked up.
     ReadingScope scope(const WordContext::Selection& word) const;
+    /// A tapped word as a lookup takes it.
+    LookupContext lookupContext(const WordContext::Selection& word) const;
     /// The group the book is in, if any.
     std::optional<BookGroup> group() const;
 

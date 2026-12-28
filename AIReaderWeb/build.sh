@@ -7,6 +7,9 @@
 #   ./build.sh check [book.epub|.pdf|.fb2|.fb2.zip|.txt|.html]
 #                               everything below the views, under Node 22.12+;
 #                               with AIREADER_SYNC_URL set, a WebDAV server too
+#   ./build.sh prepare book.epub [--agents 8]
+#                               a copy of the book with every word explained
+#                               in its place (tools/prepare.mjs, README.md)
 #   ./build.sh site             dist/site, the files a web server serves —
 #                               what Cloudflare deploys (wrangler.jsonc)
 #   ./build.sh dist             the same as dist/AIReader-web.zip
@@ -29,6 +32,10 @@ case "${1:-serve}" in
         shift
         exec node "$root/tools/check.mjs" "$@"
         ;;
+    prepare)
+        shift
+        exec node "$root/tools/prepare.mjs" "$@"
+        ;;
     site)
         site
         echo "dist/site"
@@ -40,7 +47,7 @@ case "${1:-serve}" in
         echo "dist/AIReader-web.zip"
         ;;
     *)
-        echo "usage: $0 [serve [port]|check [book.epub]|site|dist]" >&2
+        echo "usage: $0 [serve [port]|check [book.epub]|prepare book.epub|site|dist]" >&2
         exit 1
         ;;
 esac

@@ -157,6 +157,14 @@ ReadingScope ReaderFeature::scope(const WordContext::Selection& word) const {
     return scope;
 }
 
+LookupContext ReaderFeature::lookupContext(const WordContext::Selection& word) const {
+    LookupContext context{word.word, word.sentence, language(), book_.id};
+    if (document_ && document_->isPrepared) {
+        context.place = WordPlace{book_.path, chapter_, document_->chapter(chapter_).text, word.start, word.end};
+    }
+    return context;
+}
+
 std::optional<BookGroup> ReaderFeature::group() const {
     return book_.groupId ? env_.groups.find(book_.groupId) : std::nullopt;
 }

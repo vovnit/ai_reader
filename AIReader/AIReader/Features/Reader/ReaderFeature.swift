@@ -70,6 +70,20 @@ struct ReaderFeature {
             )
         }
 
+        /// A word of the book's text as a place in its chapter.
+        func place(ofWord range: NSRange) -> WordPlace? {
+            guard case let .loaded(document) = document else { return nil }
+            let chapter = document.chapter(containing: range.location)
+            guard document.chapters.indices.contains(chapter) else { return nil }
+            let start = document.chapters[chapter].location
+            return WordPlace(
+                folder: book.folder,
+                chapter: chapter,
+                text: document.chapterText(chapter),
+                range: NSRange(location: range.location - start, length: range.length)
+            )
+        }
+
         init(book: Book, jumpTo: BookPosition? = nil) {
             self.book = book
             self.pendingJump = jumpTo
@@ -230,7 +244,8 @@ struct ReaderFeature {
                         word: selection.word,
                         sentence: selection.sentence,
                         language: state.language,
-                        bookID: state.book.id
+                        bookID: state.book.id,
+                        place: selection.wordRange.flatMap(state.place(ofWord:))
                     ),
                     // The model may read around the word's sentence rather than the page.
                     scope: selection.sentenceRange.map(state.scope(around:)) ?? state.scope

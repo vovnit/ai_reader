@@ -22,6 +22,8 @@ struct BookDocument {
     std::vector<ContentsEntry> contents;
     /// What the EPUB declares itself to be written in, e.g. "fr".
     std::string language;
+    /// Whether the EPUB carries explanations of its words (PreparedChapter).
+    bool isPrepared = false;
 
     const PlainText& chapter(int index) const {
         static const PlainText empty;

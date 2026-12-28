@@ -133,6 +133,13 @@ these, open every copy:
   with the mock's answer to it; the words come from `BookWords`, by each app's
   own word boundaries (Pango splits at an apostrophe, the others do not). A
   book's glossary is the dictionary named "<title> glossary" everywhere.
+- **A prepared book.** The explanations packed in an EPUB, a file a chapter at
+  `META-INF/aireader-words/<chapter>.json`, are written only by
+  `AIReaderWeb/tools/prepare.mjs` and read by `PreparedChapter` in all three
+  (Kindle `.cpp`, web `.js`, iOS `.swift`), rule for rule. A word's place is
+  its paragraph and a range counted in letters and digits, since offsets,
+  spaces and word boundaries differ between the apps. The prompt has no twins;
+  its mock is in `tools/prepare/Prompt.mjs`, not in `MockAI`.
 - **A photographed page.** The finger finder, the word it points at and
   each word's place on the photo — `RGBImage`, `SkinMask`, `FingerShape`,
   `FingerFinder`, `PointedWord`, `PhotoWord`, `PhotoPassage` — are alike in
@@ -235,6 +242,7 @@ conclusive than driving a UI, and cost nothing.
 | The Qt AppImage | `AIReaderQt/build.sh appimage`; test it in a clean container of another distribution, which needs `shared-mime-info` and a desktop's X/GL libraries (see `AIReaderQt/README.md`). |
 | The browser extension | Load it unpacked in Chrome, or in Playwright's Chromium with `--load-extension`, against a local WebDAV server and page. `lib/zip.js`, `lib/epub.js` and `lib/names.js` also run under Node; the rest need a browser. |
 | Web logic (`AIReaderWeb/src` below the views) | `AIReaderWeb/build.sh check [book.epub]` (Node 22.12+); with `AIREADER_SYNC_URL` set, against a WebDAV server too. |
+| Preparing a book, or reading a prepared one | `AIReaderWeb/build.sh check`; then `AIReaderWeb/build.sh prepare book.epub --endpoint mock://ai` and `AIReaderKindle/build.sh check "book.prepared.epub"`, which counts the words a tap finds explained. |
 | The PDF page view | `AIReaderWeb/build.sh check` runs its logic with a stand-in PDF.js; the view itself in a browser, a PDF added on that page and its *PDF pages* opened from the reader's menu. iOS: `PagePassage` and `PDFPageText` with `swiftc`, the rest in the simulator. |
 | Web views | `AIReaderWeb/build.sh serve`, then `http://localhost:8080/?aiEndpoint=mock://ai&aiModel=mock-medium` in a browser. Sync from a page needs the server to allow its origin: `rclone serve webdav <dir> --addr 127.0.0.1:8765 --allow-origin http://localhost:8080`. |
 | `DictionaryTool/` | `python3 -m unittest discover -s tests -t .` from that folder. |

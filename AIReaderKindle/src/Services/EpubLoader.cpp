@@ -3,6 +3,7 @@
 #include "../Domain/Books/EpubNavigation.hpp"
 #include "../Domain/Books/HtmlText.hpp"
 #include "../Domain/Books/LanguageDetector.hpp"
+#include "../Domain/Reading/PreparedChapter.hpp"
 #include "../Support/Files.hpp"
 #include "../Support/Text.hpp"
 #include "../Support/ZipArchive.hpp"
@@ -114,6 +115,7 @@ std::optional<BookDocument> load(const std::string& path, std::string* error, bo
 
     BookDocument document;
     document.language = opened->package.language;
+    document.isPrepared = opened->archive.contains(PreparedChapter::path(0));
     // Which chapter each file became, for the table of contents.
     std::map<std::string, int> chapterByEntry;
     for (const auto& item : opened->package.readingOrder()) {

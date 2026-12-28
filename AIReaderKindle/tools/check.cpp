@@ -53,6 +53,8 @@
 #include "../src/Services/EpubLoader.hpp"
 #include "../src/Services/EpubWriter.hpp"
 #include "../src/Services/Glossary.hpp"
+#include "../src/Domain/Reading/PreparedChapter.hpp"
+#include "../src/Services/PreparedWords.hpp"
 #include "../src/Services/LibraryStore.hpp"
 #include "../src/Services/LibrarySync.hpp"
 #include "../src/Services/LookupCache.hpp"
@@ -2306,6 +2308,56 @@ static void checkGlossaryList(const std::string& folder) {
           && found.articles[0].senses[0] == "«attend» в книге (макет)", found.summary());
 }
 
+/// The web check's prepared places, with the same expectations.
+static void checkPreparedChapter() {
+    auto prepared = PreparedChapter::parse(
+        "{\"language\":\"Russian\",\"paragraphs\":["
+        "{\"letters\":\"Oui\",\"entries\":[{\"at\":[[0,3]],\"lemma\":\"oui\",\"form_note\":\"\",\"meaning\":\"первое\"}]},"
+        "{\"letters\":\"Ilnavaitpaslairgai\",\"entries\":["
+        "{\"at\":[[2,8],[8,11]],\"lemma\":\"ne pas avoir\",\"form_note\":\"\",\"meaning\":\"не имел\"},"
+        "{\"at\":[[11,15]],\"lemma\":\"l'air\",\"form_note\":\"\",\"meaning\":\"вид\"}]},"
+        "{\"letters\":\"Oui\",\"entries\":[{\"at\":[[0,3]],\"lemma\":\"oui\",\"form_note\":\"\",\"meaning\":\"второе\"}]}]}");
+    check("a prepared chapter is read", prepared.has_value());
+    if (!prepared) return;
+    std::string text = "— Oui.\nIl n’avait pas l’air gai.\n« Oui ! »\nNon.";
+    auto meaningOf = [&](const std::string& word, size_t from = 0) {
+        int start = static_cast<int>(text.find(word, from));
+        auto found = prepared->explanation(text, start, start + static_cast<int>(word.size()));
+        return found ? found->meaning : "";
+    };
+    check("a prepared word is found by its place", meaningOf("n’avait") == "не имел" && meaningOf("l’air") == "вид", meaningOf("l’air"));
+    check("any word of an expression finds it, however the app splits words",
+          meaningOf("avait") == "не имел" && meaningOf("pas") == "не имел" && meaningOf("air") == "вид");
+    check("the same words elsewhere in the chapter are another place", meaningOf("Oui") == "первое" && meaningOf("Oui", 12) == "второе", meaningOf("Oui", 12));
+    check("a word not prepared is not found", meaningOf("gai").empty() && meaningOf("Non").empty());
+    check("another JSON is no prepared chapter", !PreparedChapter::parse("[]") && !PreparedChapter::parse("x"));
+}
+
+/// How much of a prepared book a tap finds explained: every word Pango
+/// finds, in the text this app reads, against what the web app's tool wrote.
+static void checkPreparedBook(const std::string& path) {
+    auto document = EpubLoader::load(path, nullptr, false);
+    if (!document || !document->isPrepared) return;
+    int words = 0;
+    int found = 0;
+    std::string missed;
+    for (size_t index = 0; index < document->chapters.size(); ++index) {
+        const std::string& text = document->chapters[index].text;
+        WordContext context(text, document->language);
+        for (int offset = 0; offset < static_cast<int>(text.size());) {
+            auto word = context.selectionAt(offset);
+            offset = word ? word->end : static_cast<int>(g_utf8_next_char(text.c_str() + offset) - text.c_str());
+            if (!word || Text::lower(word->word).find_first_not_of("0123456789.,") == std::string::npos) continue;
+            ++words;
+            if (PreparedWords::explanation({path, static_cast<int>(index), text, word->start, word->end})) ++found;
+            else if (missed.size() < 200) missed += " " + word->word;
+        }
+    }
+    check("a prepared book explains the words a tap finds", words > 0 && found >= words * 0.99,
+          std::to_string(found) + " of " + std::to_string(words) + ", not" + missed);
+    std::printf("      %d of %d words prepared%s%s\n", found, words, missed.empty() ? "" : "; not:", missed.c_str());
+}
+
 int main(int argc, char** argv) {
     g_thread_init(nullptr);
     ChatApi::initialize();
@@ -2322,6 +2374,7 @@ int main(int argc, char** argv) {
     checkDictionaryLookup();
     checkMock();
     checkGlossary();
+    checkPreparedChapter();
     checkQuirks();
     checkAnthropic();
     checkChatPrompt();
@@ -2354,6 +2407,7 @@ int main(int argc, char** argv) {
     if (Files::extension(book) == "pdf" || BookImporter::reads(book)) book = checkConvertedFile(book, Files::join(scratch, "converted"));
     if (argc > 1) checkLibraryServer(Files::join(scratch, "library"), book);
     if (argc > 1) checkEpub(book);
+    if (argc > 1) checkPreparedBook(book);
     if (argc > 2) renderPage(book, argv[2], argc > 3 ? std::atoi(argv[3]) : 0, argc > 4 ? std::atoi(argv[4]) : 0);
 
     std::printf("%s\n", failures ? "FAILED" : "all checks passed");

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../Reading/WordPlace.hpp"
 #include "Support/Json.hpp"
 
 #include <optional>
@@ -30,6 +31,8 @@ struct LookupContext {
     std::string sentence;
     std::string language;
     long long bookId = 0;
+    /// Set for a word tapped in a book that was prepared.
+    std::optional<WordPlace> place = std::nullopt;
 };
 
 /// A past lookup. Doubles as the cache: repeating a lookup of the same word in

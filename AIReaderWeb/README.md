@@ -83,6 +83,17 @@ bundled dictionary in it (here it is a link to the iOS app's copy) — to
 unpack on any static web server: GitHub Pages, Netlify, a NAS, a folder
 served by nginx.
 
+## Preparing a book
+
+`./build.sh prepare book.epub --agents 8` explains every word of a book in its
+place and packs the explanations into a copy of the EPUB, which every app reads;
+the [main README](../README.md#preparing-a-whole-book) says what it does and
+costs. `tools/prepare.mjs` is the command and `tools/prepare/` its parts:
+`Passages` cuts the book, `Agents` shares it out, `Explain` and `Prompt` ask,
+`Progress` keeps the answers, `Pack` writes the file. It lives here because it
+reads the book with this app's own loader, so its chapters and paragraphs are
+the ones the apps show.
+
 ## Hosting on Cloudflare
 
 `wrangler.jsonc` describes a Worker that serves the files `./build.sh site`

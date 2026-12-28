@@ -68,7 +68,8 @@ export async function chat(settings, messages, tools = [], jsonMode = false, max
       // longer fits, so the next request finds out afresh.
       if (quirk) forgetQuirks(signature);
     }
-    if (status < 200 || status >= 300) throw new Error(`The request failed (${status}): ${errorMessage(text)}`);
+    // The status tells a caller with more to ask whether waiting would help.
+    if (status < 200 || status >= 300) throw Object.assign(new Error(`The request failed (${status}): ${errorMessage(text)}`), { status });
     let json;
     try {
       json = JSON.parse(text);

@@ -9,6 +9,8 @@ struct LookupContext: Equatable, Sendable {
     var sentence: String
     var language: String?
     var bookID: Book.ID?
+    /// Set for a word tapped in an open book, which may have been prepared.
+    var place: WordPlace?
 }
 
 /// Remembers explanations so the same word in the same sentence is only paid

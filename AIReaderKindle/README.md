@@ -189,7 +189,9 @@ taken as they are; word lists (`.tsv`, `.csv`), Lingvo DSL (`.dsl`, plain or
 `.dz`), StarDict (`.ifo` with its `.idx` and `.dict`/`.dict.dz`) and XDXF are
 converted into one, which for a large dictionary takes a while. Without Wi-Fi,
 a tapped word shows what the dictionaries say about it — a book's offline
-glossary among them.
+glossary among them. In a book
+[prepared on a computer](../README.md#preparing-a-whole-book) every word has its
+explanation in the EPUB itself, and needs neither.
 
 **Looks.** Made for e-ink, and a little playful. GTK+ 2 draws its controls
 the way a desktop of the nineties did, so every control here is drawn by the
