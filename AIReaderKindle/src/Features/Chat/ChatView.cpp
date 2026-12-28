@@ -2,6 +2,7 @@
 
 #include "../Common/Keyboard.hpp"
 #include "../Common/Navigator.hpp"
+#include "../Common/Pages.hpp"
 #include "../Common/Widgets.hpp"
 #include "ChatFeature.hpp"
 
@@ -35,15 +36,7 @@ struct Screen {
         gtk_widget_show_all(thread);
         gtk_widget_set_sensitive(send, !feature.isAnswering());
 
-        // Keep the newest turn in view, once the new labels have a size.
-        GtkAdjustment* vertical = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(scroller));
-        g_object_ref(vertical);
-        g_idle_add([](gpointer data) -> gboolean {
-            auto* adjustment = static_cast<GtkAdjustment*>(data);
-            gtk_adjustment_set_value(adjustment, gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment));
-            g_object_unref(adjustment);
-            return FALSE;  // one-shot
-        }, vertical);
+        Pages::showEnd(scroller);
     }
 
     void submit() {

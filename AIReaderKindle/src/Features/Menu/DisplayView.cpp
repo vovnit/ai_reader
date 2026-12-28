@@ -47,7 +47,7 @@ void open(Env& env, Navigator& navigator, ReaderFeature& reader) {
 
     GtkWidget* scale = row(box, "Size", [feature] { feature->adjustScale(-1); }, [feature] { feature->adjustScale(1); });
     GtkWidget* spacing = row(box, "Line spacing", [feature] { feature->adjustLineSpacing(-1); }, [feature] { feature->adjustLineSpacing(1); });
-    GtkWidget* margin = row(box, "Margins", [feature] { feature->adjustMargin(-1); }, [feature] { feature->adjustMargin(1); });
+    GtkWidget* margin = row(box, "Side margins", [feature] { feature->adjustMargin(-1); }, [feature] { feature->adjustMargin(1); });
 
     GtkWidget* faceLine = gtk_hbox_new(FALSE, Widgets::px(8));
     GtkWidget* faceTitle = Widgets::label("Face", 0, false);

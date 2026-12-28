@@ -4,6 +4,7 @@
 #include "../Chat/ChatView.hpp"
 #include "../Common/Keyboard.hpp"
 #include "../Common/Navigator.hpp"
+#include "../Common/Pages.hpp"
 #include "../../Support/Text.hpp"
 #include "../Common/Widgets.hpp"
 #include "../Search/HitView.hpp"
@@ -58,9 +59,7 @@ void open(Env& env, Navigator& navigator, const std::string& term, const ReaderL
     Widgets::own(screen, feature);
 
     feature->onChange = [&env, &navigator, feature, body, link] {
-        GtkWidget* viewport = gtk_bin_get_child(GTK_BIN(body));
-        gtk_widget_destroy(gtk_bin_get_child(GTK_BIN(viewport)));
-        gtk_container_add(GTK_CONTAINER(viewport), rendered(env, navigator, *feature, link));
+        Pages::replace(body, rendered(env, navigator, *feature, link));
     };
 
     navigator.push(screen);
@@ -81,6 +80,7 @@ void ask(Env& env, Navigator& navigator, const ReaderLink& link) {
 
     GtkWidget* hint = Widgets::markup("<i>" + Widgets::escape(
         "A name, a place, a word the book uses its own way: what the book has said about it so far.") + "</i>");
+    gtk_misc_set_alignment(GTK_MISC(hint), 0, 0);
     gtk_misc_set_padding(GTK_MISC(hint), Widgets::px(12), Widgets::px(8));
 
     GtkWidget* body = gtk_vbox_new(FALSE, 0);

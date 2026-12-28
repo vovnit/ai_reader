@@ -1,5 +1,6 @@
 #include "Widgets.hpp"
 
+#include "Pages.hpp"
 #include "Theme.hpp"
 
 #include <algorithm>
@@ -12,10 +13,6 @@ namespace {
 int wrapWidth_ = 560;
 double scale_ = 1.0;
 int fontPixels_ = 0;
-
-std::string sized(double pixels, const std::string& markup) {
-    return "<span font_desc=\"" + std::to_string(std::lround(pixels)) + "px\">" + markup + "</span>";
-}
 
 void trampoline(GtkWidget*, gpointer data) {
     (*static_cast<Action*>(data))();
@@ -49,6 +46,9 @@ void setWrapWidth(int width) { wrapWidth_ = width; }
 
 int fontPixels() { return fontPixels_ > 0 ? fontPixels_ : px(15); }
 void setFontPixels(int pixels) { fontPixels_ = pixels; }
+std::string sized(double pixels, const std::string& markup) {
+    return "<span font_desc=\"" + std::to_string(std::lround(pixels)) + "px\">" + markup + "</span>";
+}
 // The steps Pango's own <small> and <big> take.
 std::string small(const std::string& markup) { return sized(fontPixels() / 1.2, markup); }
 std::string big(const std::string& markup) { return sized(fontPixels() * 1.2, markup); }
@@ -64,7 +64,11 @@ GtkWidget* button(const std::string& text, Action action) {
 
 GtkWidget* glyphButton(const std::string& glyph, Action action, bool flat) {
     GtkWidget* widget = button("", std::move(action));
-    gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(widget))), glyph.c_str());
+    Theme::styleKey(widget);
+    // One sign is drawn large; a row of dots would not fit.
+    double size = g_utf8_strlen(glyph.c_str(), -1) > 1 ? 0.9 : 1.45;
+    std::string text = sized(fontPixels() * size, "<b>" + escape(glyph) + "</b>");
+    gtk_label_set_markup(GTK_LABEL(gtk_bin_get_child(GTK_BIN(widget))), text.c_str());
     gtk_widget_set_size_request(widget, px(44), px(40));
     if (flat) gtk_button_set_relief(GTK_BUTTON(widget), GTK_RELIEF_NONE);
     return widget;
@@ -75,6 +79,7 @@ GtkWidget* contentButton(GtkWidget* content, Action action) {
     gtk_button_set_focus_on_click(GTK_BUTTON(widget), FALSE);
     gtk_container_add(GTK_CONTAINER(widget), content);
     Theme::styleButton(widget);
+    Pages::swipeThrough(widget);
     connect(widget, "clicked", std::move(action));
     return widget;
 }
@@ -123,7 +128,7 @@ void fitWrap(GtkWidget* label, GtkAllocation* allocation, gpointer) {
 }  // namespace
 
 static GtkWidget* configureLabel(GtkWidget* widget, double xalign, bool wrap) {
-    gtk_misc_set_alignment(GTK_MISC(widget), static_cast<gfloat>(xalign), 0);
+    gtk_misc_set_alignment(GTK_MISC(widget), static_cast<gfloat>(xalign), 0.5);
     if (wrap) {
         gtk_label_set_line_wrap(GTK_LABEL(widget), TRUE);
         gtk_label_set_line_wrap_mode(GTK_LABEL(widget), PANGO_WRAP_WORD_CHAR);
@@ -150,57 +155,24 @@ std::string escape(const std::string& text) {
     return result;
 }
 
-namespace {
+GtkWidget* scrolled(GtkWidget* child) { return Pages::create(child); }
 
-/// A finger dragging on the list scrolls it, the way a touch screen expects.
-/// Buttons take their own presses, so drags start on text or empty space.
-struct Drag {
-    bool active = false;
-    double startY = 0;
-    double startValue = 0;
-};
-
-gboolean dragPress(GtkWidget* viewport, GdkEventButton* event, gpointer data) {
-    auto* drag = static_cast<Drag*>(data);
-    drag->active = true;
-    drag->startY = event->y_root;
-    drag->startValue = gtk_adjustment_get_value(gtk_viewport_get_vadjustment(GTK_VIEWPORT(viewport)));
-    return FALSE;
-}
-
-gboolean dragMove(GtkWidget* viewport, GdkEventMotion* event, gpointer data) {
-    auto* drag = static_cast<Drag*>(data);
-    if (!drag->active) return FALSE;
-    GtkAdjustment* adjustment = gtk_viewport_get_vadjustment(GTK_VIEWPORT(viewport));
-    double value = drag->startValue - (event->y_root - drag->startY);
-    double top = gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment);
-    gtk_adjustment_set_value(adjustment, std::max(0.0, std::min(value, top)));
-    return TRUE;
-}
-
-gboolean dragRelease(GtkWidget*, GdkEventButton*, gpointer data) {
-    static_cast<Drag*>(data)->active = false;
-    return FALSE;
-}
-
-}  // namespace
-
-GtkWidget* scrolled(GtkWidget* child) {
-    GtkWidget* window = gtk_scrolled_window_new(nullptr, nullptr);
-    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(window), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
-    gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(window), child);
-    GtkWidget* viewport = gtk_bin_get_child(GTK_BIN(window));
-    gtk_viewport_set_shadow_type(GTK_VIEWPORT(viewport), GTK_SHADOW_NONE);
-    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(window), GTK_SHADOW_NONE);
-    Theme::styleScrollbar(gtk_scrolled_window_get_vscrollbar(GTK_SCROLLED_WINDOW(window)));
-
-    auto* drag = new Drag;
-    own(viewport, drag);
-    gtk_widget_add_events(viewport, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK);
-    g_signal_connect(viewport, "button-press-event", G_CALLBACK(dragPress), drag);
-    g_signal_connect(viewport, "motion-notify-event", G_CALLBACK(dragMove), drag);
-    g_signal_connect(viewport, "button-release-event", G_CALLBACK(dragRelease), drag);
-    return window;
+std::string marked(const std::string& sentence, const std::string& word) {
+    auto inWord = [&](size_t at) {
+        if (at >= sentence.size()) return false;
+        return g_unichar_isalnum(g_utf8_get_char(sentence.c_str() + at)) != FALSE;
+    };
+    for (size_t at = sentence.find(word); !word.empty() && at != std::string::npos; at = sentence.find(word, at + 1)) {
+        size_t end = at + word.size();
+        // Not the "la" inside "salade".
+        size_t before = at == 0 ? sentence.size()
+            : static_cast<size_t>(g_utf8_prev_char(sentence.c_str() + at) - sentence.c_str());
+        if (inWord(before) || inWord(end)) continue;
+        // No-break spaces, so the marker reaches past the letters.
+        return escape(sentence.substr(0, at)) + "<span background=\"black\" foreground=\"white\">\u00a0"
+            + escape(word) + "\u00a0</span>" + escape(sentence.substr(end));
+    }
+    return escape(sentence);
 }
 
 GtkWidget* separator() {
@@ -209,20 +181,14 @@ GtkWidget* separator() {
     return widget;
 }
 
-GtkWidget* screen(
-    const std::string& title,
-    GtkWidget* body,
-    Action onBack,
-    const std::string& backLabel,
-    const std::vector<GtkWidget*>& actions)
-{
-    GtkWidget* header = gtk_hbox_new(FALSE, px(8));
-    gtk_container_set_border_width(GTK_CONTAINER(header), px(8));
-    if (onBack) gtk_box_pack_start(GTK_BOX(header), button(backLabel, std::move(onBack)), FALSE, FALSE, 0);
-    GtkWidget* heading = markup("<b>" + escape(title) + "</b>", 0, false);
+GtkWidget* screen(const std::string& title, GtkWidget* body, Action onBack, const std::vector<GtkWidget*>& actions) {
+    GtkWidget* header = gtk_hbox_new(FALSE, px(6));
+    gtk_container_set_border_width(GTK_CONTAINER(header), px(4));
+    GtkWidget* heading = markup(sized(fontPixels() * 1.45, "<b>" + escape(title) + "</b>"), 0, false);
     gtk_label_set_ellipsize(GTK_LABEL(heading), PANGO_ELLIPSIZE_END);
     gtk_misc_set_alignment(GTK_MISC(heading), 0, 0.5);
-    gtk_box_pack_start(GTK_BOX(header), heading, TRUE, TRUE, px(4));
+    if (onBack) gtk_box_pack_start(GTK_BOX(header), glyphButton("‹", std::move(onBack), true), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(header), heading, TRUE, TRUE, onBack ? 0 : px(8));
     for (GtkWidget* action : actions) gtk_box_pack_end(GTK_BOX(header), action, FALSE, FALSE, 0);
 
     GtkWidget* box = gtk_vbox_new(FALSE, 0);

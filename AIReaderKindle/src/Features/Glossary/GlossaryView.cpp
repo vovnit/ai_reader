@@ -1,6 +1,7 @@
 #include "GlossaryView.hpp"
 
 #include "../Common/Navigator.hpp"
+#include "../Common/Pages.hpp"
 #include "../Common/Widgets.hpp"
 #include "../Reader/ReaderFeature.hpp"
 #include "GlossaryFeature.hpp"
@@ -46,9 +47,7 @@ void open(Env& env, Navigator& navigator, ReaderFeature& reader) {
     Widgets::own(screen, feature);
 
     feature->onChange = [feature, body] {
-        GtkWidget* viewport = gtk_bin_get_child(GTK_BIN(body));
-        gtk_widget_destroy(gtk_bin_get_child(GTK_BIN(viewport)));
-        gtk_container_add(GTK_CONTAINER(viewport), rendered(*feature));
+        Pages::replace(body, rendered(*feature));
     };
 
     navigator.push(screen);

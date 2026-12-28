@@ -132,7 +132,7 @@ void open(Env& env, Navigator& navigator, long long bookId) {
     feature->onChange = render;
     render();
 
-    GtkWidget* screen = Widgets::screen("Practice", Widgets::scrolled(box), [&navigator] { navigator.pop(); }, "Done");
+    GtkWidget* screen = Widgets::screen("Practice", Widgets::scrolled(box), [&navigator] { navigator.pop(); });
     Widgets::own(screen, feature);
     Widgets::own(screen, board);
     navigator.push(screen);

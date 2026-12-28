@@ -48,6 +48,8 @@ void setFontPixels(int pixels);
 /// it around the other tags, not inside them; a size inside <b> or <i>
 /// undoes them.
 std::string small(const std::string& markup);
+/// Markup at a size in screen pixels, for what is neither.
+std::string sized(double pixels, const std::string& markup);
 std::string big(const std::string& markup);
 
 /// The width text may take before wrapping: the screen less the margins.
@@ -69,16 +71,18 @@ GtkWidget* label(const std::string& text, double xalign = 0, bool wrap = true);
 /// A label with Pango markup, escaped by the caller where needed.
 GtkWidget* markup(const std::string& markup, double xalign = 0, bool wrap = true);
 std::string escape(const std::string& text);
+/// A sentence as markup, with `word` under a black marker where it stands.
+std::string marked(const std::string& sentence, const std::string& word);
+/// A list turned in pages when it is longer than the screen; see `Pages`.
 GtkWidget* scrolled(GtkWidget* child);
 GtkWidget* separator();
 
-/// A screen: a header with a back button, a title and optional actions above
-/// a body. The body expands to fill the rest.
+/// A screen: one low line with the way back, a title and optional actions,
+/// above a body. The body expands to fill the rest.
 GtkWidget* screen(
     const std::string& title,
     GtkWidget* body,
     Action onBack,
-    const std::string& backLabel = "Back",
     const std::vector<GtkWidget*>& actions = {});
 
 /// A full-screen list of choices, one per tall button, the current one

@@ -37,8 +37,10 @@ public:
     /// The Pango context pages are laid out with, from the page widget, and
     /// how much denser than a desktop the screen is.
     void setContext(PangoContext* context, double scale);
-    /// The page widget's size, margins included.
-    void setPageSize(int width, int height);
+    /// The page widget's size, margins included. `top` and `bottom` are what
+    /// is kept free above and below the text; left out, it is the reading
+    /// margin, as at the sides.
+    void setPageSize(int width, int height, int top = -1, int bottom = -1);
     void setStyle(const ReadingStyle& style);
 
     Status status() const { return status_; }
@@ -50,12 +52,17 @@ public:
     const PageLayout& layout() const { return layout_; }
     const Page* page() const;
     int marginPixels() const;
+    /// Where the text begins, from the top of the page.
+    int topPixels() const { return top_ < 0 ? marginPixels() : top_; }
     int chapterIndex() const { return chapter_; }
     int chapterCount() const;
     /// Every chapter's text, a paragraph a line.
     std::vector<std::string> chapterTexts() const;
     int pageIndex() const { return page_; }
     int pageCount() const { return static_cast<int>(layout_.pages.size()); }
+    /// How much of the book's text lies before the end of this page, from 0
+    /// to 1.
+    double progress() const;
     /// The text of the page on screen, so the menu's chat can be about it.
     std::string pageText() const;
     /// The table of contents, and which of its entries the page on screen
@@ -94,6 +101,8 @@ private:
     double scale_ = 1;
     int width_ = 0;
     int height_ = 0;
+    int top_ = -1;
+    int bottom_ = -1;
     ReadingStyle style_;
     int chapter_ = 0;
     int page_ = 0;

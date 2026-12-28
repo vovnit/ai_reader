@@ -1,11 +1,13 @@
 #include "ReaderView.hpp"
 
 #include "../Common/Navigator.hpp"
+#include "../Common/Swipe.hpp"
 #include "../Common/Widgets.hpp"
 #include "../Lookup/LookupView.hpp"
 #include "../Menu/MenuView.hpp"
 #include "../../Domain/Reading/Illustrations.hpp"
 #include "../../Services/EinkDisplay.hpp"
+#include "PageStrip.hpp"
 #include "ReaderFeature.hpp"
 
 
@@ -18,7 +20,6 @@ struct Screen {
     Navigator& navigator;
     ReaderFeature feature;
     GtkWidget* area = nullptr;
-    GtkWidget* progress = nullptr;
     /// The page on screen, drawn once; exposes copy it.
     cairo_surface_t* shown = nullptr;
     bool animates = true;
@@ -34,15 +35,6 @@ struct Screen {
     }
 
     void render() {
-        std::string text;
-        if (feature.status() == ReaderFeature::Status::Loaded && feature.pageCount() > 0) {
-            text = "Chapter " + std::to_string(feature.chapterIndex() + 1) + "/" + std::to_string(feature.chapterCount())
-                + "  ·  Page " + std::to_string(feature.pageIndex() + 1) + "/" + std::to_string(feature.pageCount());
-        } else {
-            text = feature.book().title;
-        }
-        gtk_button_set_label(GTK_BUTTON(progress), text.c_str());
-
         cairo_surface_t* next = renderPage();
         if (shown) cairo_surface_destroy(shown);
         shown = next;
@@ -70,6 +62,9 @@ struct Screen {
         return EinkDisplay::slide(shown, x, y, direction);
     }
 
+    void next() { turnPage(EinkDisplay::Slide::Left, [this] { feature.next(); }); }
+    void previous() { turnPage(EinkDisplay::Slide::Right, [this] { feature.previous(); }); }
+
     /// Runs `action`, sliding in the page it turns to.
     void turnPage(EinkDisplay::Slide direction, const std::function<void()>& action) {
         if (animates) turning = direction;
@@ -89,12 +84,14 @@ struct Screen {
         cairo_set_source_rgb(cr, 1, 1, 1);
         cairo_paint(cr);
         cairo_set_source_rgb(cr, 0, 0, 0);
+        PageStrip::draw(cr, area, feature, width, height);
         int margin = feature.marginPixels();
+        int top = feature.topPixels();
         // The whole chapter is laid out once; a page is the slice of it that
         // starts at the page's top.
-        cairo_rectangle(cr, margin, margin, width - 2 * margin, page->height / PANGO_SCALE + 1);
+        cairo_rectangle(cr, margin, top, width - 2 * margin, page->height / PANGO_SCALE + 1);
         cairo_clip(cr);
-        cairo_translate(cr, margin, margin - page->top / static_cast<double>(PANGO_SCALE));
+        cairo_translate(cr, margin, top - page->top / static_cast<double>(PANGO_SCALE));
         pango_cairo_show_layout(cr, feature.layout().layout);
         cairo_destroy(cr);
         return surface;
@@ -132,6 +129,10 @@ gboolean expose(GtkWidget* widget, GdkEventExpose* event, gpointer data) {
     } else if (feature.status() == ReaderFeature::Status::Failed) {
         drawCentered(cr, widget, "Couldn’t open the book\n" + feature.error());
     }
+    // Without a page there is still a way to the menu, and out.
+    if (!screen->shown) {
+        PageStrip::draw(cr, widget, feature, widget->allocation.width, widget->allocation.height);
+    }
     cairo_destroy(cr);
     return TRUE;
 }
@@ -141,18 +142,31 @@ void sizeAllocate(GtkWidget* widget, GtkAllocation* allocation, gpointer data) {
     PangoContext* context = gtk_widget_get_pango_context(widget);
     Illustrations::install(context);
     screen->feature.setContext(context, Widgets::scale());
-    screen->feature.setPageSize(allocation->width, allocation->height);
+    screen->feature.setPageSize(allocation->width, allocation->height, Widgets::px(10), PageStrip::height());
 }
 
-gboolean pressed(GtkWidget*, GdkEventButton* event, gpointer data) {
-    auto* screen = static_cast<Screen*>(data);
-    if (event->type != GDK_BUTTON_PRESS) return TRUE;
+void openMenu(Screen* screen) {
+    MenuView::open(screen->env, screen->navigator, screen->feature, link(screen->env, screen->navigator, screen->feature));
+}
+
+void touched(Screen* screen, const Swipe::Touch& touch) {
+    if (touch.direction == Swipe::Direction::Left) return screen->next();
+    if (touch.direction == Swipe::Direction::Right) return screen->previous();
+    if (touch.direction != Swipe::Direction::None) return;
+    const GtkAllocation& box = screen->area->allocation;
+    switch (PageStrip::at(touch.x, touch.y, box.width, box.height)) {
+        case PageStrip::Part::Previous: return screen->previous();
+        case PageStrip::Part::Next: return screen->next();
+        case PageStrip::Part::Menu: return openMenu(screen);
+        case PageStrip::Part::None: break;
+    }
+
     ReaderFeature::Tap tap;
     // A tap on blank space turns toward the side it is on: the page slides
     // that way.
-    auto direction = event->x < screen->area->allocation.width / 2.0
+    auto direction = touch.x < box.width / 2.0
         ? EinkDisplay::Slide::Right : EinkDisplay::Slide::Left;
-    screen->turnPage(direction, [&] { tap = screen->feature.tapAt(event->x, event->y); });
+    screen->turnPage(direction, [&] { tap = screen->feature.tapAt(touch.x, touch.y); });
     if (tap.kind == ReaderFeature::Tap::Kind::Word) {
         LookupContext context{
             tap.selection.word, tap.selection.sentence,
@@ -163,7 +177,6 @@ gboolean pressed(GtkWidget*, GdkEventButton* event, gpointer data) {
         around.scope = screen->feature.scope(tap.selection);
         LookupView::open(screen->env, screen->navigator, context, around);
     }
-    return TRUE;
 }
 
 }  // namespace
@@ -173,33 +186,12 @@ void open(Env& env, Navigator& navigator, const Book& book) {
 
     screen->area = gtk_drawing_area_new();
     screen->animates = env.settings.animatesTurns();
-    gtk_widget_add_events(screen->area, GDK_BUTTON_PRESS_MASK);
     g_signal_connect(screen->area, "expose-event", G_CALLBACK(expose), screen);
     g_signal_connect(screen->area, "size-allocate", G_CALLBACK(sizeAllocate), screen);
-    g_signal_connect(screen->area, "button-press-event", G_CALLBACK(pressed), screen);
-
-    GtkWidget* footer = gtk_hbox_new(FALSE, Widgets::px(6));
-    gtk_container_set_border_width(GTK_CONTAINER(footer), Widgets::px(4));
-    GtkWidget* previous = Widgets::glyphButton("‹", [screen] {
-        screen->turnPage(EinkDisplay::Slide::Right, [screen] { screen->feature.previous(); });
-    });
-    GtkWidget* next = Widgets::glyphButton("›", [screen] {
-        screen->turnPage(EinkDisplay::Slide::Left, [screen] { screen->feature.next(); });
-    });
-    gtk_widget_set_size_request(previous, Widgets::px(56), -1);
-    gtk_widget_set_size_request(next, Widgets::px(56), -1);
-    screen->progress = Widgets::button(book.title, [screen] {
-        MenuView::open(screen->env, screen->navigator, screen->feature, link(screen->env, screen->navigator, screen->feature));
-    });
-    gtk_button_set_relief(GTK_BUTTON(screen->progress), GTK_RELIEF_NONE);
-    gtk_box_pack_start(GTK_BOX(footer), previous, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(footer), screen->progress, TRUE, TRUE, 0);
-    gtk_box_pack_end(GTK_BOX(footer), next, FALSE, FALSE, 0);
+    Swipe::connect(screen->area, [screen](const Swipe::Touch& touch) { touched(screen, touch); });
 
     GtkWidget* box = gtk_vbox_new(FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), screen->area, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(box), Widgets::separator(), FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(box), footer, FALSE, FALSE, 0);
     Widgets::own(box, screen);
     Navigator::tag(box, "reader");
 

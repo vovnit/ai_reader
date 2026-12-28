@@ -59,6 +59,34 @@ GtkWidget* frontmost(GtkWidget* window) {
     return front;
 }
 
+void touch(GtkWidget* target, GdkEventType type, int x, int y) {
+    GdkEvent* event = gdk_event_new(type);
+    event->button.window = target->window;
+    g_object_ref(event->button.window);
+    event->button.x = event->button.x_root = x - target->allocation.x;
+    event->button.y = event->button.y_root = y - target->allocation.y;
+    event->button.button = 1;
+    event->button.time = GDK_CURRENT_TIME;
+    gtk_widget_event(target, event);
+    gdk_event_free(event);
+}
+
+/// A finger drawn from one point to another, over whatever is at the first.
+void swipe(GtkWidget* window, int x, int y, int toX, int toY) {
+    GtkWidget* target = widgetAt(window, x, y);
+    while (target && !GTK_IS_BUTTON(target) && !GTK_IS_DRAWING_AREA(target) && !GTK_IS_VIEWPORT(target)) {
+        target = gtk_widget_get_parent(target);
+    }
+    if (!target) {
+        std::printf("smoke: nothing at %d,%d\n", x, y);
+        return;
+    }
+    g_object_ref(target);
+    touch(target, GDK_BUTTON_PRESS, x, y);
+    touch(target, GDK_BUTTON_RELEASE, toX, toY);
+    g_object_unref(target);
+}
+
 void tap(GtkWidget* window, int x, int y) {
     window = frontmost(window);
     GtkWidget* target = widgetAt(window, x, y);
@@ -78,15 +106,10 @@ void tap(GtkWidget* window, int x, int y) {
         gtk_button_clicked(GTK_BUTTON(target));
         return;
     }
-    GdkEvent* event = gdk_event_new(GDK_BUTTON_PRESS);
-    event->button.window = target->window;
-    g_object_ref(event->button.window);
-    event->button.x = x - target->allocation.x;
-    event->button.y = y - target->allocation.y;
-    event->button.button = 1;
-    event->button.time = GDK_CURRENT_TIME;
-    gtk_widget_event(target, event);
-    gdk_event_free(event);
+    g_object_ref(target);
+    touch(target, GDK_BUTTON_PRESS, x, y);
+    touch(target, GDK_BUTTON_RELEASE, x, y);
+    g_object_unref(target);
 }
 
 /// Whether any label inside the widget reads `text`, on any of its lines.
@@ -197,6 +220,10 @@ gboolean step(gpointer data) {
             int x = 0, y = 0;
             std::sscanf(argument.c_str(), "%d %d", &x, &y);
             tap(runner->window, x, y);
+        } else if (command == "swipe") {
+            int x = 0, y = 0, toX = 0, toY = 0;
+            std::sscanf(argument.c_str(), "%d %d %d %d", &x, &y, &toX, &toY);
+            swipe(runner->window, x, y, toX, toY);
         } else if (command == "press") {
             press(runner->window, argument);
         } else if (command == "type") {

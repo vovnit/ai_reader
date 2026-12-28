@@ -34,8 +34,10 @@ the group's line dissolves it; the books stay.
 bold headings, italics and superscripts kept, and its illustrations in place,
 shrunk to fit the page. Footnote marks are left out: there is no following a
 link here, and a number glued to a word would get in the way of looking the
-word up. Tap blank space, or `‹` `›`, to turn the page; the footer says where
-you are and opens the menu. On the MediaTek Kindles — PaperWhite 5 and
+word up. The page takes the whole screen but for one thin strip at the
+bottom. Swipe, tap blank space, or tap `‹` `›` in the corners to turn the
+page; the rest of the strip says where you are and opens the menu, and a
+bookworm on it eats its way through the book, a step a page. On the MediaTek Kindles — PaperWhite 5 and
 everything since — the new page slides in the way it does in the Kindle's own
 reader: the display driver plays that animation itself when asked to, which
 is what KOReader does, and `src/Services/EinkDisplay.cpp` asks it the same
@@ -185,12 +187,20 @@ converted into one, which for a large dictionary takes a while. Without Wi-Fi,
 a tapped word shows what the dictionaries say about it — a book's offline
 glossary among them.
 
-**Looks.** GTK+ 2 draws its controls the way a desktop of the nineties did.
-Every control here is drawn by the app instead (`src/Features/Common/Theme.cpp`):
-black on white, thin rounded outlines, a black fill while a button is pressed,
-a tick in a square for a check box, a hairline for a separator, a thin bar
-for a scrollbar — the shapes the Kindle's own screens use, and what e-ink
-shows well.
+**Looks.** Made for e-ink, and a little playful. GTK+ 2 draws its controls
+the way a desktop of the nineties did, so every control here is drawn by the
+app instead (`src/Features/Common/Theme.cpp`), in black and white: greys
+dither and leave ghosts when only part of the screen is refreshed. Buttons
+are keycaps with a thick bottom edge, filled black while pressed; a broken
+outline is something not available yet, such as a book still in the sync
+folder; separators are dotted. The library is a shelf of covers, and a book
+without one gets its title on a pattern of its own. In a lookup and in the
+word lists the word is under a black marker in its sentence.
+
+Lists turn in pages, like the book, with a swipe or `‹` `›` below them
+(`Pages.cpp`): scrolling redraws a list dozens of times over, which e-ink
+smears, and a page is one refresh. For the same reason a swipe is acted on
+when the finger lifts, not followed.
 
 Not carried over from iOS: hearing a word spoken — a Kindle has no speech.
 The language a book is written in is still read off its prose (metadata is
@@ -211,7 +221,7 @@ files and `App/` know GTK.
 | `src/Support` | An XML scanner, a ZIP reader over zlib, files, and running work off the main loop. |
 | `src/Domain` | Books (the package document, the navigation document or NCX, HTML to text, language detection, the reading place any device can find again), dictionaries (the lookup and its prompt summary, normalizing), the dictionary file formats, search (a phrase in a text, and the sentence around it), AI (messages, the prompts — explanation, chat, X-ray — the tools the model may call, the dictionary, the book and the web, the mock, parameter negotiation), cards (a flash card from a lookup, a round of the matching game), the key a book goes by across devices, and reading (pagination, illustrations and word/sentence resolution, on Pango and gdk-pixbuf). |
 | `src/Services` | SQLite (library and groups, lookup cache and the deleted lookups it remembers, card practice, dictionary packs, the packs themselves), the settings file, the e-ink panel (the page-turn slide of the MediaTek Kindles), one HTTP request on libcurl and, on it, the chat API, the web search through Monid and the WebDAV client, the corpus (the open book and its group, searched from any thread), the tool-calling loop that answers the model's dictionary, book search and web search calls, and sync (the store that turns the database into a document and back, and the round trip to the server). |
-| `src/Features` | One folder per screen: a `*Feature` holding state and actions, and a `*View` that renders it. `Common/` holds the navigation stack, the shared widgets, the theme that draws them, the dialogs, the keyboard and the sync runner the library and the settings share. `FilePicker/` is the screen the library and the dictionaries use to take a file from anywhere on the device. Screens opened from the reader — lookups, search, X-ray, the menu — carry a `ReaderLink`: the books to search and a way back to a place in them. |
+| `src/Features` | One folder per screen: a `*Feature` holding state and actions, and a `*View` that renders it. `Common/` holds the navigation stack, the shared widgets, the theme that draws them, the lists that turn in pages, the bookworm, the dialogs, the keyboard and the sync runner the library and the settings share. `FilePicker/` is the screen the library and the dictionaries use to take a file from anywhere on the device. Screens opened from the reader — lookups, search, X-ray, the menu — carry a `ReaderLink`: the books to search and a way back to a place in them. |
 | `src/App` | `main`, the one-window navigation stack, and the smoke script. |
 | `package` | The KPM package: manifest, hooks, scriptlet, and the build scripts (one for an installed toolchain, one that does it all in Docker). |
 | `tools/check.cpp` | The command-line check of everything below the views. |
@@ -278,7 +288,8 @@ With `AIREADER_SYNC_URL` (and `AIREADER_SYNC_USER`, `AIREADER_SYNC_PASSWORD`)
 naming a WebDAV folder, the check also makes a round trip through it.
 
 The interface can be walked by a script where there is nothing to tap with:
-`AIREADER_SCRIPT=walk.txt` runs one command per line — `tap x y`, `press
+`AIREADER_SCRIPT=walk.txt` runs one command per line — `tap x y`, `swipe
+x y x y` (from, to), `press
 label` (taps the first button with a label reading that, on any of its lines,
 wherever it is), `type
 text`, `wait ms`, `dump` (prints the visible widgets and their positions),

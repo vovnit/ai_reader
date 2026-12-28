@@ -86,7 +86,7 @@ void open(
     gtk_box_pack_start(GTK_BOX(body), Widgets::scrolled(screen->list), TRUE, TRUE, 0);
 
     screen->up = Widgets::button("Up", [screen] { screen->feature.up(); });
-    GtkWidget* widget = Widgets::screen(title, body, [&navigator] { navigator.pop(); }, "Cancel", {screen->up});
+    GtkWidget* widget = Widgets::screen(title, body, [&navigator] { navigator.pop(); }, {screen->up});
     Widgets::own(widget, screen);
     screen->feature.onChange = [screen] { screen->render(); };
     screen->render();

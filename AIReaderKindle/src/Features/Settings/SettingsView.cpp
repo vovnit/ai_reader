@@ -59,7 +59,7 @@ struct Screen {
 };
 
 GtkWidget* field(GtkWidget* box, const std::string& name, GtkWidget* widget) {
-    gtk_box_pack_start(GTK_BOX(box), Widgets::markup(Widgets::small(Widgets::escape(name)), 0, false), FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), Widgets::markup(Widgets::small(Widgets::escape(name))), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(box), widget, FALSE, FALSE, 0);
     return widget;
 }
@@ -134,7 +134,7 @@ void open(Env& env, Navigator& navigator) {
     gtk_box_pack_start(GTK_BOX(body), Widgets::scrolled(box), TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(body), Widgets::separator(), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(body), Keyboard::create(body), FALSE, FALSE, 0);
-    GtkWidget* widget = Widgets::screen("Settings", body, [&navigator] { navigator.pop(); }, "Done");
+    GtkWidget* widget = Widgets::screen("Settings", body, [&navigator] { navigator.pop(); });
     Widgets::own(widget, screen);
     navigator.push(widget);
 }

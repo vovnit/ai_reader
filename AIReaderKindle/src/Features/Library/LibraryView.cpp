@@ -1,126 +1,108 @@
 #include "LibraryView.hpp"
 
 #include "../Common/Navigator.hpp"
-#include "../../Services/EpubLoader.hpp"
 #include "../../Services/Paths.hpp"
 #include "../../Support/Files.hpp"
+#include "../Common/Bookworm.hpp"
+#include "../Common/Theme.hpp"
 #include "../Common/Widgets.hpp"
 #include "../FilePicker/FilePickerView.hpp"
 #include "../Reader/ReaderView.hpp"
 #include "../Settings/SettingsView.hpp"
 #include "../Words/WordsView.hpp"
+#include "CoverView.hpp"
 #include "GroupView.hpp"
 #include "LibraryFeature.hpp"
-
-#include <gdk-pixbuf/gdk-pixbuf.h>
 
 namespace LibraryView {
 
 namespace {
 
-int coverWidth() { return Widgets::px(60); }
-int coverHeight() { return Widgets::px(90); }
+const int columns = 3;
 
-/// Decodes a cover into a thumbnail; nothing when the book has none.
-GdkPixbuf* thumbnail(const std::string& path) {
-    auto bytes = EpubLoader::cover(path);
-    if (!bytes) return nullptr;
-    GdkPixbufLoader* loader = gdk_pixbuf_loader_new();
-    gdk_pixbuf_loader_set_size(loader, coverWidth(), coverHeight());
-    bool ok = gdk_pixbuf_loader_write(loader, reinterpret_cast<const guchar*>(bytes->data()), bytes->size(), nullptr)
-        && gdk_pixbuf_loader_close(loader, nullptr);
-    GdkPixbuf* pixbuf = ok ? gdk_pixbuf_loader_get_pixbuf(loader) : nullptr;
-    if (pixbuf) g_object_ref(pixbuf);
-    g_object_unref(loader);
-    return pixbuf;
-}
-
-struct CoverJob {
-    GtkWidget* image;
-    std::string path;
-};
-
-/// Covers are decoded one per idle pass, after the list is already on screen.
-gboolean loadCover(gpointer data) {
-    auto* job = static_cast<CoverJob*>(data);
-    if (GTK_IS_WIDGET(job->image)) {
-        if (GdkPixbuf* pixbuf = thumbnail(job->path)) {
-            gtk_image_set_from_pixbuf(GTK_IMAGE(job->image), pixbuf);
-            g_object_unref(pixbuf);
-        }
-        g_object_unref(job->image);
+/// A cover with a line or two under it and one button beside them.
+GtkWidget* tile(GtkWidget* cover, const std::string& title, const std::string& detail, GtkWidget* more) {
+    GtkWidget* caption = gtk_vbox_new(FALSE, 0);
+    for (const auto& line : {"<b>" + Widgets::escape(title) + "</b>", Widgets::escape(detail)}) {
+        GtkWidget* label = Widgets::markup(Widgets::small(line), 0, false);
+        gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
+        gtk_box_pack_start(GTK_BOX(caption), label, FALSE, FALSE, 0);
     }
-    delete job;
-    return FALSE;  // one-shot
+    GtkWidget* foot = gtk_hbox_new(FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(foot), caption, TRUE, TRUE, Widgets::px(4));
+    gtk_box_pack_end(GTK_BOX(foot), more, FALSE, FALSE, 0);
+
+    // As wide as the cover, whatever the caption would like.
+    GtkWidget* box = gtk_vbox_new(FALSE, Widgets::px(4));
+    gtk_box_pack_start(GTK_BOX(box), cover, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), foot, FALSE, FALSE, 0);
+    GtkWidget* centred = gtk_alignment_new(0.5, 0, 0, 0);
+    gtk_container_add(GTK_CONTAINER(centred), box);
+    return centred;
 }
 
-GtkWidget* row(Env& env, Navigator& navigator, LibraryFeature& feature, const Book& book) {
-    GtkWidget* cover = gtk_image_new();
-    gtk_widget_set_size_request(cover, coverWidth(), coverHeight());
-    g_object_ref(cover);
-    g_idle_add(loadCover, new CoverJob{cover, book.path});
+void remove(Navigator& navigator, LibraryFeature& feature, const Book& book) {
+    if (!feature.isInCloud(book)) {
+        Widgets::confirm(navigator.window(), "Remove “" + book.title + "”?",
+                         "The book file is deleted. Words looked up in it are kept.", "Remove",
+                         [&feature, book] { feature.remove(book); });
+        return;
+    }
+    const std::string here = "From this device only";
+    const std::string everywhere = "From this device and the sync folder";
+    Widgets::picker(navigator, "Remove “" + book.title + "”", {here, everywhere}, "",
+        [&feature, book, here](const std::string& choice) {
+            if (choice == here) feature.remove(book);
+            else feature.removeEverywhere(book);
+        });
+}
 
-    std::string text = "<b>" + Widgets::escape(book.title) + "</b>";
-    if (!book.author.empty()) text += "\n" + Widgets::small(Widgets::escape(book.author));
-    GtkWidget* content = gtk_hbox_new(FALSE, Widgets::px(12));
-    gtk_box_pack_start(GTK_BOX(content), cover, FALSE, FALSE, 0);
-    GtkWidget* caption = Widgets::markup(text);
-    gtk_misc_set_alignment(GTK_MISC(caption), 0, 0.5);
-    gtk_box_pack_start(GTK_BOX(content), caption, TRUE, TRUE, 0);
-
-    GtkWidget* open = Widgets::flatButton(content, [&env, &navigator, book] { ReaderView::open(env, navigator, book); });
-
-    GtkWidget* remove = Widgets::glyphButton("✕", [&navigator, &feature, book] {
-        if (!feature.isInCloud(book)) {
-            Widgets::confirm(navigator.window(), "Remove “" + book.title + "”?",
-                             "The book file is deleted. Words looked up in it are kept.", "Remove",
-                             [&feature, book] { feature.remove(book); });
-            return;
-        }
-        const std::string here = "From this device only";
-        const std::string everywhere = "From this device and the sync folder";
-        Widgets::picker(navigator, "Remove “" + book.title + "”", {here, everywhere}, "",
-            [&feature, book, here](const std::string& choice) {
-                if (choice == here) feature.remove(book);
-                else feature.removeEverywhere(book);
+GtkWidget* bookTile(Env& env, Navigator& navigator, LibraryFeature& feature, const Book& book) {
+    GtkWidget* cover = Widgets::contentButton(CoverView::create(book.title, book.path),
+                                              [&env, &navigator, book] { ReaderView::open(env, navigator, book); });
+    Theme::styleCover(cover);
+    GtkWidget* more = Widgets::glyphButton("•••", [&navigator, &feature, book] {
+        const std::string group = "Put in a group";
+        Widgets::picker(navigator, book.title, {group, "Remove"}, "",
+            [&navigator, &feature, book, group](const std::string& choice) {
+                if (choice == group) GroupView::pick(navigator, feature, book);
+                else remove(navigator, feature, book);
             });
     }, true);
-    GtkWidget* group = Widgets::button("Group", [&navigator, &feature, book] { GroupView::pick(navigator, feature, book); });
-    GtkWidget* holder = gtk_vbox_new(FALSE, Widgets::px(6));
-    gtk_box_pack_start(GTK_BOX(holder), remove, FALSE, FALSE, Widgets::px(8));
-    gtk_box_pack_start(GTK_BOX(holder), group, FALSE, FALSE, 0);
-
-    GtkWidget* line = gtk_hbox_new(FALSE, Widgets::px(4));
-    gtk_box_pack_start(GTK_BOX(line), open, TRUE, TRUE, 0);
-    gtk_box_pack_end(GTK_BOX(line), holder, FALSE, FALSE, 0);
-    return line;
+    return tile(cover, book.title, book.author, more);
 }
 
-/// A book in the sync folder only, and the ways to fetch it or delete it there.
-GtkWidget* cloudRow(Navigator& navigator, LibraryFeature& feature, const std::string& name) {
+/// A book in the sync folder only: a tap on its broken outline fetches it.
+GtkWidget* cloudTile(Navigator& navigator, LibraryFeature& feature, const std::string& name) {
     std::string title = Files::stem(name);
     bool downloading = feature.isDownloading(name);
-    std::string text = Widgets::escape(title);
-    if (downloading) text += "\n" + Widgets::small("Downloading…");
-    GtkWidget* caption = Widgets::markup(text);
-    gtk_misc_set_alignment(GTK_MISC(caption), 0, 0.5);
-    gtk_misc_set_padding(GTK_MISC(caption), Widgets::px(6), Widgets::px(12));
-
+    GtkWidget* cover = Widgets::contentButton(CoverView::blank(title), [&feature, name] {
+        // Later, as the shelf is built anew and this button with it.
+        Widgets::later([&feature, name] { feature.download(name); });
+    });
+    Theme::styleCover(cover);
+    Theme::setDashed(cover);
+    gtk_widget_set_sensitive(cover, !downloading);
     GtkWidget* remove = Widgets::glyphButton("✕", [&navigator, &feature, name, title] {
         Widgets::confirm(navigator.window(), "Delete “" + title + "” from the sync folder?",
                          "Devices that already have it keep their copy.", "Delete",
                          [&feature, name] { feature.removeRemote(name); });
     }, true);
-    GtkWidget* download = Widgets::button("Download", [&feature, name] { feature.download(name); });
-    gtk_widget_set_sensitive(download, !downloading);
-    GtkWidget* holder = gtk_vbox_new(FALSE, Widgets::px(6));
-    gtk_box_pack_start(GTK_BOX(holder), remove, FALSE, FALSE, Widgets::px(8));
-    gtk_box_pack_start(GTK_BOX(holder), download, FALSE, FALSE, 0);
+    return tile(cover, title, downloading ? "Downloading…" : "Tap to download", remove);
+}
 
-    GtkWidget* line = gtk_hbox_new(FALSE, Widgets::px(4));
-    gtk_box_pack_start(GTK_BOX(line), caption, TRUE, TRUE, 0);
-    gtk_box_pack_end(GTK_BOX(line), holder, FALSE, FALSE, 0);
-    return line;
+/// Tiles in rows; a short last row leaves its places empty.
+void shelve(GtkWidget* list, const std::vector<GtkWidget*>& tiles) {
+    GtkWidget* row = nullptr;
+    size_t places = (tiles.size() + columns - 1) / columns * columns;
+    for (size_t i = 0; i < places; ++i) {
+        if (i % columns == 0) {
+            row = gtk_hbox_new(TRUE, Widgets::px(10));
+            gtk_box_pack_start(GTK_BOX(list), row, FALSE, FALSE, Widgets::px(5));
+        }
+        GtkWidget* place = i < tiles.size() ? tiles[i] : gtk_vbox_new(FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(row), place, TRUE, TRUE, 0);
+    }
 }
 
 /// The line above a group's books: its name, and the way to dissolve it.
@@ -160,34 +142,32 @@ void open(Env& env, Navigator& navigator) {
         for (GList* child = children; child; child = child->next) gtk_widget_destroy(GTK_WIDGET(child->data));
         g_list_free(children);
         if (feature->books().empty() && feature->cloudBooks().empty()) {
-            gtk_box_pack_start(GTK_BOX(list), Widgets::markup("No books yet.\n\n" + Widgets::small(
-                "Tap Add to pick an <tt>.epub</tt> on this device, "
+            GtkWidget* worm = gtk_alignment_new(0, 0, 0, 0);
+            gtk_container_add(GTK_CONTAINER(worm), Bookworm::create(0, 9));
+            gtk_box_pack_start(GTK_BOX(list), worm, FALSE, FALSE, Widgets::px(12));
+            gtk_box_pack_start(GTK_BOX(list), Widgets::markup(
+                Widgets::big("<b>The bookworm is hungry.</b>") + "\n\nTap Add to pick an EPUB or a PDF on this device, "
                 "or copy files into\n<tt>" + Widgets::escape(Paths::books()) + "</tt>\n"
-                "and tap Refresh.")), FALSE, FALSE, Widgets::px(12));
+                "and choose Refresh."), FALSE, FALSE, 0);
         }
-        auto shelve = [&](const std::vector<Book>& books) {
-            for (const auto& book : books) {
-                gtk_box_pack_start(GTK_BOX(list), row(env, navigator, *feature, book), FALSE, FALSE, 0);
-                gtk_box_pack_start(GTK_BOX(list), Widgets::separator(), FALSE, FALSE, 0);
-            }
+        auto shelveBooks = [&](long long groupId) {
+            std::vector<GtkWidget*> tiles;
+            for (const auto& book : feature->booksIn(groupId)) tiles.push_back(bookTile(env, navigator, *feature, book));
+            shelve(list, tiles);
         };
         // Each group under its name, then the books in none.
         for (const auto& group : feature->groups()) {
-            std::vector<Book> books = feature->booksIn(group.id);
-            gtk_box_pack_start(GTK_BOX(list), heading(navigator, *feature, group, books.size()), FALSE, FALSE, Widgets::px(6));
-            shelve(books);
+            gtk_box_pack_start(GTK_BOX(list), heading(navigator, *feature, group, feature->booksIn(group.id).size()), FALSE, FALSE, 0);
+            shelveBooks(group.id);
+            gtk_box_pack_start(GTK_BOX(list), Widgets::separator(), FALSE, FALSE, Widgets::px(4));
         }
-        shelve(feature->booksIn(0));
+        shelveBooks(0);
         // Then the books in the sync folder that are not here.
         if (!feature->cloudBooks().empty()) {
-            GtkWidget* heading = Widgets::markup("<b>In the sync folder</b>");
-            gtk_misc_set_alignment(GTK_MISC(heading), 0, 0.5);
-            gtk_misc_set_padding(GTK_MISC(heading), Widgets::px(4), 0);
-            gtk_box_pack_start(GTK_BOX(list), heading, FALSE, FALSE, Widgets::px(6));
-        }
-        for (const auto& name : feature->cloudBooks()) {
-            gtk_box_pack_start(GTK_BOX(list), cloudRow(navigator, *feature, name), FALSE, FALSE, 0);
-            gtk_box_pack_start(GTK_BOX(list), Widgets::separator(), FALSE, FALSE, 0);
+            gtk_box_pack_start(GTK_BOX(list), Widgets::markup("<b>In the sync folder</b>"), FALSE, FALSE, Widgets::px(6));
+            std::vector<GtkWidget*> tiles;
+            for (const auto& name : feature->cloudBooks()) tiles.push_back(cloudTile(navigator, *feature, name));
+            shelve(list, tiles);
         }
         gtk_widget_show_all(list);
     };
@@ -196,14 +176,21 @@ void open(Env& env, Navigator& navigator) {
         Widgets::alert(navigator.window(), title, message);
     };
 
+    auto more = [&env, &navigator, feature] {
+        const std::string refresh = "Refresh", settings = "Settings";
+        Widgets::picker(navigator, "AIReader", {refresh, settings, "Exit"}, "",
+            [&env, &navigator, feature, refresh, settings](const std::string& choice) {
+                if (choice == refresh) feature->refresh();
+                else if (choice == settings) SettingsView::open(env, navigator);
+                else gtk_main_quit();
+            });
+    };
     std::vector<GtkWidget*> actions = {
-        Widgets::button("Exit", [] { gtk_main_quit(); }),
-        Widgets::button("Settings", [&env, &navigator] { SettingsView::open(env, navigator); }),
+        Widgets::glyphButton("•••", more, true),
         Widgets::button("Words", [&env, &navigator] { WordsView::open(env, navigator, 0); }),
-        Widgets::button("Refresh", [feature] { feature->refresh(); }),
         Widgets::button("Add", [&navigator, feature] { addBook(navigator, *feature); }),
     };
-    GtkWidget* screen = Widgets::screen("Library", Widgets::scrolled(list), nullptr, "", actions);
+    GtkWidget* screen = Widgets::screen("Library", Widgets::scrolled(list), nullptr, actions);
     Widgets::own(screen, feature);
     // The folders may have changed while a book was open, and a book just
     // closed has a place worth sending on.

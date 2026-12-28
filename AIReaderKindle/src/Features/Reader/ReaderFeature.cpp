@@ -71,10 +71,12 @@ void ReaderFeature::setContext(PangoContext* context, double scale) {
     scale_ = scale;
 }
 
-void ReaderFeature::setPageSize(int width, int height) {
-    if (width == width_ && height == height_) return;
+void ReaderFeature::setPageSize(int width, int height, int top, int bottom) {
+    if (width == width_ && height == height_ && top == top_ && bottom == bottom_) return;
     width_ = width;
     height_ = height;
+    top_ = top;
+    bottom_ = bottom;
     relayout(page() ? page()->start : book_.readingOffset);
 }
 
@@ -95,6 +97,18 @@ const Page* ReaderFeature::page() const {
 
 int ReaderFeature::marginPixels() const {
     return static_cast<int>(style_.margin * scale_);
+}
+
+double ReaderFeature::progress() const {
+    const Page* current = page();
+    if (!document_ || !current) return 0;
+    double before = 0, total = 0;
+    for (int i = 0; i < chapterCount(); ++i) {
+        double length = static_cast<double>(document_->chapters[i].text.size());
+        if (i < chapter_) before += length;
+        total += length;
+    }
+    return total > 0 ? (before + current->end) / total : 0;
 }
 
 int ReaderFeature::chapterCount() const {
@@ -152,9 +166,10 @@ void ReaderFeature::relayout(int anchorOffset) {
     if (!document_ || !context_ || width_ < 1 || height_ < 1) return;
     const PlainText& chapter = document_->chapter(chapter_);
     int margin = marginPixels();
+    int bottom = bottom_ < 0 ? margin : bottom_;
     layout_ = Paginator::paginate(
         context_, chapter, style_,
-        std::max(width_ - 2 * margin, 1), std::max(height_ - 2 * margin, 1),
+        std::max(width_ - 2 * margin, 1), std::max(height_ - topPixels() - bottom, 1),
         scale_, language());
     words_ = WordContext(chapter.text, language());
     page_ = layout_.pageContaining(anchorOffset);
@@ -205,7 +220,7 @@ ReaderFeature::Tap ReaderFeature::tapAt(double x, double y) {
 
     int margin = marginPixels();
     int lx = static_cast<int>((x - margin) * PANGO_SCALE);
-    int ly = static_cast<int>((y - margin) * PANGO_SCALE) + current->top;
+    int ly = static_cast<int>((y - topPixels()) * PANGO_SCALE) + current->top;
     if (ly < current->top || ly > current->top + current->height) return turn();
 
     int index = 0;

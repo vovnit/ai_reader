@@ -93,7 +93,7 @@ void open(Env& env, Navigator& navigator) {
                 busy(add, "Adding…", [feature, path] { return feature->addFile(path); }, navigator);
             });
     });
-    GtkWidget* screen = Widgets::screen("Dictionaries", Widgets::scrolled(list), [&navigator] { navigator.pop(); }, "Back", {scan, add});
+    GtkWidget* screen = Widgets::screen("Dictionaries", Widgets::scrolled(list), [&navigator] { navigator.pop(); }, {scan, add});
     Widgets::own(screen, feature);
     navigator.push(screen);
 }

@@ -1,36 +1,11 @@
 #include "ContentsView.hpp"
 
 #include "../Common/Navigator.hpp"
+#include "../Common/Pages.hpp"
 #include "../Common/Widgets.hpp"
 #include "../Reader/ReaderFeature.hpp"
 
-#include <algorithm>
-
 namespace ContentsView {
-
-namespace {
-
-struct Reveal {
-    GtkWidget* row;
-    GtkWidget* scroller;
-};
-
-/// Scrolls the list so `row` sits a row below the top, once it has a place.
-void reveal(GtkWidget* row, GtkWidget* scroller) {
-    g_object_ref(row);
-    g_object_ref(scroller);
-    g_idle_add([](gpointer data) -> gboolean {
-        auto* reveal = static_cast<Reveal*>(data);
-        GtkAdjustment* vertical = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(reveal->scroller));
-        gtk_adjustment_set_value(vertical, std::max(0.0, reveal->row->allocation.y - static_cast<double>(Widgets::px(48))));
-        g_object_unref(reveal->row);
-        g_object_unref(reveal->scroller);
-        delete reveal;
-        return FALSE;  // one-shot
-    }, new Reveal{row, scroller});
-}
-
-}  // namespace
 
 void open(Navigator& navigator, ReaderFeature& reader, const ReaderLink& link) {
     GtkWidget* list = gtk_vbox_new(FALSE, 0);
@@ -66,7 +41,7 @@ void open(Navigator& navigator, ReaderFeature& reader, const ReaderLink& link) {
     navigator.push(Widgets::screen("Contents", scroller, [&navigator] { navigator.pop(); }));
     // The book lists what is being read; a long list opens there rather
     // than at the top.
-    if (currentRow) reveal(currentRow, scroller);
+    if (currentRow) Pages::showRow(scroller, currentRow);
 }
 
 }  // namespace ContentsView

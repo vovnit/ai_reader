@@ -3,6 +3,7 @@
 #include "../../Domain/AI/ChatPrompt.hpp"
 #include "../Chat/ChatView.hpp"
 #include "../Common/Navigator.hpp"
+#include "../Common/Pages.hpp"
 #include "../Common/Widgets.hpp"
 #include "../XRay/XRayView.hpp"
 #include "EntryView.hpp"
@@ -48,7 +49,7 @@ GtkWidget* rendered(Env& env, const LookupFeature& feature, Navigator& navigator
 
         if (!context.sentence.empty()) {
             add(Widgets::separator());
-            add(Widgets::markup("<i>" + Widgets::escape(context.sentence) + "</i>"));
+            add(Widgets::markup(Widgets::marked(context.sentence, context.word)));
         }
         if (explanation->guessed || explanation->confidence < 0.6) {
             add(Widgets::separator());
@@ -61,7 +62,7 @@ GtkWidget* rendered(Env& env, const LookupFeature& feature, Navigator& navigator
         add(Widgets::label(feature.error()));
     } else {
         add(Widgets::label("Looking up…"));
-        if (!context.sentence.empty()) add(Widgets::markup("<i>" + Widgets::escape(context.sentence) + "</i>"));
+        if (!context.sentence.empty()) add(Widgets::markup(Widgets::marked(context.sentence, context.word)));
     }
     gtk_widget_show_all(box);
     return box;
@@ -76,9 +77,7 @@ void open(Env& env, Navigator& navigator, const LookupContext& context, const Re
     Widgets::own(screen, feature);
 
     feature->onChange = [&env, feature, body, &navigator, link] {
-        GtkWidget* viewport = gtk_bin_get_child(GTK_BIN(body));
-        gtk_widget_destroy(gtk_bin_get_child(GTK_BIN(viewport)));
-        gtk_container_add(GTK_CONTAINER(viewport), rendered(env, *feature, navigator, link));
+        Pages::replace(body, rendered(env, *feature, navigator, link));
     };
 
     navigator.push(screen);

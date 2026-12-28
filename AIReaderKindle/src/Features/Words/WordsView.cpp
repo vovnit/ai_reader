@@ -19,7 +19,7 @@ GtkWidget* row(WordsFeature& feature, const Lookup& lookup) {
     gtk_box_pack_start(GTK_BOX(text), Widgets::markup(head), FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(text), Widgets::label(lookup.meaning), FALSE, FALSE, 0);
     if (!lookup.sentence.empty()) {
-        gtk_box_pack_start(GTK_BOX(text), Widgets::markup(Widgets::small("<i>" + Widgets::escape(lookup.sentence) + "</i>")), FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(text), Widgets::markup(Widgets::small(Widgets::marked(lookup.sentence, lookup.word))), FALSE, FALSE, 0);
     }
 
     GtkWidget* line = gtk_hbox_new(FALSE, Widgets::px(8));
@@ -69,7 +69,7 @@ void open(Env& env, Navigator& navigator, long long bookId) {
         }),
         Widgets::button("Practice", [&env, &navigator, bookId] { MatchView::open(env, navigator, bookId); }),
     };
-    GtkWidget* screen = Widgets::screen(bookId ? "Lookups" : "Words", Widgets::scrolled(list), [&navigator] { navigator.pop(); }, "Back", actions);
+    GtkWidget* screen = Widgets::screen(bookId ? "Lookups" : "Words", Widgets::scrolled(list), [&navigator] { navigator.pop(); }, actions);
     Widgets::own(screen, feature);
     navigator.push(screen);
 }

@@ -29,6 +29,7 @@ void create(Navigator& navigator, LibraryFeature& feature, const Book& book) {
 
     GtkWidget* hint = Widgets::markup("<i>" + Widgets::escape(
         "A series, an author, a course: books in one group are searched together.") + "</i>");
+    gtk_misc_set_alignment(GTK_MISC(hint), 0, 0);
     gtk_misc_set_padding(GTK_MISC(hint), Widgets::px(12), Widgets::px(8));
 
     GtkWidget* body = gtk_vbox_new(FALSE, 0);
