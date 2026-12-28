@@ -1,6 +1,6 @@
 // The reader's settings: the model, the web search, the sync folder, the
-// reading style, and the language of the last page photographed, which the
-// next photo is read in first. Kept in the browser's local storage — tokens
+// reading style, the language of the last page photographed, which the
+// next photo is read in first, and whether a PDF's pages mark their words. Kept in the browser's local storage — tokens
 // and the sync password too, as the Kindle app keeps them in its settings
 // file; the browser does not encrypt it. Values given in the page's address
 // for one run (`?aiEndpoint=mock://ai`) win over the saved ones without
@@ -22,9 +22,13 @@ export const usesMock = (ai) => ai.endpoint.trim() === mockEndpoint;
 /** The token for the current endpoint: OpenAI's own is kept apart, so switching services means no retyping. */
 export const aiToken = (ai) => (isOpenAI(ai) && ai.openAIKey ? ai.openAIKey : ai.apiKey);
 
+/** An endpoint whose address names Anthropic — its own, or a gateway's to it — speaks its Messages API (`AnthropicMessages.js`). */
+export const usesAnthropic = (ai) => ai.endpoint.toLowerCase().includes("anthropic");
+
 const base = (url) => url.trim().replace(/\/+$/, "");
-export const chatUrl = (ai) => `${base(ai.endpoint)}/chat/completions`;
-export const modelsUrl = (ai) => `${base(ai.endpoint)}/models`;
+export const chatUrl = (ai) => `${base(ai.endpoint)}/${usesAnthropic(ai) ? "messages" : "chat/completions"}`;
+// Anthropic lists twenty models at a time unless asked for more.
+export const modelsUrl = (ai) => `${base(ai.endpoint)}/models${usesAnthropic(ai) ? "?limit=1000" : ""}`;
 
 export const syncConfigured = (sync) => sync.url.trim() !== "";
 /** The folder of record files (`SyncParts.js`), and the one file older versions kept the records in. */
@@ -129,5 +133,14 @@ export class SettingsStore {
 
   savePhotoLanguage(language) {
     this.#write("photo", { language });
+  }
+
+  /** Whether a PDF's page view marks every word a tap finds; off until the reader turns it on. */
+  pageWords() {
+    return this.#read("pages", { showsWords: false }).showsWords;
+  }
+
+  savePageWords(showsWords) {
+    this.#write("pages", { showsWords });
   }
 }

@@ -15,8 +15,9 @@ density, so a page breaks the same way on both.
 ## Screens
 
 - **Library** — the shelf, each group under its name. *Add…* copies an
-  `.epub` into `~/.aireader/books`, or makes an EPUB there of a `.pdf`;
-  files copied there appear on *Refresh*.
+  `.epub` into `~/.aireader/books`, or makes an EPUB there of a `.pdf`, an
+  FB2 (`.fb2`, `.fb2.zip`, `.fbz`, `.zip`), a `.txt` or an HTML page
+  (`.html`, `.htm`, `.xhtml`); EPUBs copied there appear on *Refresh*.
   *Group* puts a book in a group (books in one are searched together); `✕`
   removes a book — from this device, or from the sync folder too — or
   dissolves a group. Books in the sync folder that are not here are listed
@@ -30,8 +31,8 @@ density, so a page breaks the same way on both.
   on to the dictionary's own entry, to what the book says about the word
   (X-ray), and to a conversation about it.
 - **Words** — every word looked up, the practice game, and export for Anki.
-- **Settings** — the OpenAI-compatible endpoint and model, web search, and
-  WebDAV sync with the iOS, Kindle and web apps; **Dictionaries** adds packs, word
+- **Settings** — the endpoint and model (OpenAI-compatible, or Anthropic's),
+  web search, and WebDAV sync with the iOS, Kindle and web apps; **Dictionaries** adds packs, word
   lists, Lingvo DSL, StarDict and XDXF, and `✕` removes one. Removing the
   bundled one only takes it off the list, since the install keeps its file;
   *Restore built-in dictionary* lists it again.

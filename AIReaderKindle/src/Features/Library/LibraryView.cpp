@@ -1,6 +1,7 @@
 #include "LibraryView.hpp"
 
 #include "../Common/Navigator.hpp"
+#include "../../Services/BookImporter.hpp"
 #include "../../Services/Paths.hpp"
 #include "../../Support/Files.hpp"
 #include "../Common/Bookworm.hpp"
@@ -123,7 +124,9 @@ GtkWidget* heading(Navigator& navigator, LibraryFeature& feature, const BookGrou
 
 void addBook(Navigator& navigator, LibraryFeature& feature) {
     FilePickerView::open(navigator, "Add a book",
-        [](const std::string& path) { return Files::extension(path) == "epub" || Files::extension(path) == "pdf"; },
+        [](const std::string& path) {
+            return Files::extension(path) == "epub" || Files::extension(path) == "pdf" || BookImporter::reads(path);
+        },
         [&navigator, &feature](const std::string& path) {
             std::string error = feature.add(path);
             if (!error.empty()) Widgets::alert(navigator.window(), "Couldn’t add the book", error);
@@ -146,9 +149,9 @@ void open(Env& env, Navigator& navigator) {
             gtk_container_add(GTK_CONTAINER(worm), Bookworm::create(0, 9));
             gtk_box_pack_start(GTK_BOX(list), worm, FALSE, FALSE, Widgets::px(12));
             gtk_box_pack_start(GTK_BOX(list), Widgets::markup(
-                Widgets::big("<b>The bookworm is hungry.</b>") + "\n\nTap Add to pick an EPUB or a PDF on this device, "
-                "or copy files into\n<tt>" + Widgets::escape(Paths::books()) + "</tt>\n"
-                "and choose Refresh."), FALSE, FALSE, 0);
+                Widgets::big("<b>The bookworm is hungry.</b>") + "\n\nTap Add to pick a book on this device: <tt>.epub</tt>, "
+                "<tt>.pdf</tt>, <tt>.fb2</tt>, <tt>.txt</tt> or <tt>.html</tt>. Or copy EPUBs into\n<tt>"
+                + Widgets::escape(Paths::books()) + "</tt>\nand choose Refresh."), FALSE, FALSE, 0);
         }
         auto shelveBooks = [&](long long groupId) {
             std::vector<GtkWidget*> tiles;

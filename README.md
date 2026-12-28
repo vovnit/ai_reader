@@ -31,6 +31,19 @@ looked up, and sent to the other devices as one. A scanned PDF has no text
 to take; [`ScanTool/`](ScanTool/README.md) is for those. The text comes from
 PDFKit here, and from the apps' own reader on the Kindle, on Linux and on the
 web, which take PDFs too; the rules that make it a book are the same in all.
+The PDF itself is kept on the device that added it, for *PDF pages* in the
+reader's menu: its pages as printed, a figure or a table as it was, a swipe
+to turn them and a pinch to zoom, and a word tapped there explained in its
+sentence, the way a photographed page's is — every such word marked, if you
+ask. On the iPhone, the iPad and the web; the PDF is not sent to other
+devices, so a book that came through sync reads as text only.
+
+**FB2, text, HTML.** An FB2 — bare, or zipped as `.fb2.zip`, `.fbz` or any
+`.zip` holding one — a `.txt` and an HTML page (`.html`, `.htm`, `.xhtml`)
+are made into an EPUB the same way, in whatever encoding they came in: an
+FB2's sections, a text's chapter headings and a page's `<h1>` and `<h2>`
+become its chapters. Every app reads them by the same rules, so a file
+makes the same book on each.
 
 **Groups.** A group is for books that belong together, a series or a course:
 the shelf lists each group under its name, and a search from any of its
@@ -136,6 +149,8 @@ the EPUB declares. On-device, free.
 - *Display* — type size, face, line spacing and margins. Changes re-render and
   repaginate immediately, without re-reading the EPUB.
 - *Offline glossary* — below.
+- *PDF pages* — for a book made from a PDF on this device, its pages as
+  printed (above).
 
 **Words.** From the library, the same list across every book — the vocabulary
 actually encountered, rather than one somebody else chose.
@@ -196,8 +211,8 @@ the rest would port to another UI layer unchanged.
 | `App` | The entry point: prepares the database and the root store. |
 | `Database` | `appDatabase()` — connection, configuration, migrations. |
 | `Support` | Inflate and deflate, an XML scanner, a ZIP reader, text files, image loading, a small RGB image for looking at pixels, and the keychain. |
-| `Domain` | The material and pure logic over it: books (the package, the document with its chapters, the reading place, the book key, groups), the dictionary shape and formats, search (a phrase in a text, and the sentence around it), the AI prompts — explanation, chat, X-ray — the tools the model may call and the mock, cards (a flash card from a lookup, a round of the matching game, the Anki file), a photographed page (its lines, the finger in it when Vision sees no hand, and the word it points at) and the sync document with its merge and the files it is kept in. |
-| `Services` | Anything reaching disk, network, database or keychain: the library, groups and cards in SQLite, the lookup cache, the corpus (the open book and its group, searched from any task), the chat API and the tool-calling loop, the dictionary packs, speech, reading a photo's text and fingers with Vision, and sync (the WebDAV client, the store that turns the database into a document and back, and the exchange of the books themselves). |
+| `Domain` | The material and pure logic over it: books (the package, the document with its chapters, the reading place, the book key, groups, and reading PDF, FB2, plain text and HTML into chapters), the dictionary shape and formats, search (a phrase in a text, and the sentence around it), the AI prompts — explanation, chat, X-ray — the tools the model may call and the mock, cards (a flash card from a lookup, a round of the matching game, the Anki file), a photographed page (its lines, the finger in it when Vision sees no hand, and the word it points at) and the sync document with its merge and the files it is kept in. |
+| `Services` | Anything reaching disk, network, database or keychain: the library, groups and cards in SQLite, the importers that make PDF, FB2, text and HTML files into EPUBs, the lookup cache, the corpus (the open book and its group, searched from any task), the chat API and the tool-calling loop, the dictionary packs, speech, reading a photo's text and fingers with Vision, and sync (the WebDAV client, the store that turns the database into a document and back, and the exchange of the books themselves). |
 | `Features` | One folder per screen: a reducer and its views — library and group picker, reader, lookup with the dictionary entry, menu, search, X-ray, chat, words and practice, photo of a page, settings, dictionaries. |
 | `App` | The entry point: prepares the database and the root store. |
 
@@ -255,6 +270,13 @@ the model. Any OpenAI-compatible service works: the base URL is extended with
 `/chat/completions` and `/models`, and **Load models** fills the picker from
 whatever that endpoint offers. Changes save as they are made.
 
+Anthropic's API works too. An endpoint whose address names Anthropic —
+`https://api.anthropic.com/v1`, or a gateway's address for it — is spoken to in
+its own Messages API: the token goes as its `x-api-key`, and each reply,
+thinking included, is sent back unchanged while the model is still using
+tools, as that API requires. Its models think before answering, and the
+thinking counts against the answer's length, so lookups ask for low effort.
+
 The endpoint and model are kept in `UserDefaults`; the token is a secret, so it
 lives in the keychain instead — one left in preferences by an earlier build is
 migrated on first read. Clearing the token is respected rather than treated as
@@ -265,11 +287,12 @@ unset, since a locally run endpoint usually wants no authorization at all.
 Services disagree about request parameters. Newer OpenAI reasoning models reject
 `max_tokens` in favour of `max_completion_tokens`, accept only their default
 temperature, and refuse function tools unless `reasoning_effort` is `none`.
-Rather than special-casing a provider, a rejected request is read for the
-parameter it names, adjusted, and sent again. The adjustment is remembered for
-that endpoint and model across launches, in the suite the app shares with the
-Explain extension, so only the first request ever made to a model pays for the
-discovery — not every launch, nor every Explain, which starts afresh each time.
+Anthropic's older models refuse `effort`. Rather than special-casing a
+provider, a rejected request is read for the parameter it names, adjusted, and
+sent again. The adjustment is remembered for that endpoint and model across
+launches, in the suite the app shares with the Explain extension, so only the
+first request ever made to a model pays for the discovery — not every launch,
+nor every Explain, which starts afresh each time.
 Should the service later refuse something already adjusted, what was remembered
 is forgotten and the next request finds out again. See `AI/RequestQuirks.swift`
 and `Services/AI/RequestQuirkStore.swift`.
