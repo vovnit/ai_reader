@@ -16,7 +16,7 @@ async function ask(settings, text, waiting) {
   if (usesMock(settings)) return mockAnswer(text);
   for (let attempt = 1; ; attempt++) {
     try {
-      const reply = await chat(settings, [system(systemPrompt(settings.language)), user(text)], [], true, maxTokens);
+      const reply = await chat(settings, [system(systemPrompt(settings.language)), user(text)], [], false, maxTokens);
       return reply.content ?? "";
     } catch (error) {
       if (isFinal(error) || attempt === attempts) throw error;
@@ -33,7 +33,7 @@ export async function explainPassage(settings, passage, free, waiting = () => {}
   const entries = [];
   for (let round = 0; round < rounds && free.size; round++) {
     const missing = free.size < passage.words.length ? [...free] : null;
-    entries.push(...(readAnswer(await ask(settings, question(passage, missing), waiting), free) ?? []));
+    entries.push(...readAnswer(await ask(settings, question(passage, missing), waiting), free));
   }
   return entries;
 }

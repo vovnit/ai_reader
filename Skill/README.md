@@ -6,10 +6,10 @@ agents go through the book in parallel, each in its own stretch, and explain
 every word where it stands. The
 [main README](../README.md#preparing-a-whole-book) says what a prepared book is.
 No API key is needed, since the harness is the model; the work counts against
-its usage instead, and a whole book is a lot of it: try a short story first. A
-58-word test with two agents cost $0.93 at Claude Opus 5.5's list prices, most
-of it the fixed cost of starting a session and its agents. It needs Node 22.12
-or later.
+its usage instead. In Claude Code the work goes to Haiku at low effort: 1,535
+words of *Le Petit Prince* cost $0.09 at Claude Haiku 5.5's list prices, the
+main session on Haiku too, so about $6 for 100,000 words. It needs Node 22.12 or
+later.
 
 ## Installing
 
@@ -36,10 +36,15 @@ Skill/install.sh
 For a harness that keeps its skills elsewhere, give the folder:
 `Skill/install.sh ~/.claude/skills`.
 
+To spend least, start the session itself on Haiku (`claude --model haiku`): it
+only sends the agents out. For better explanations, ask for a larger model.
+
 ## How it is made
 
-`skills/prepare-book/SKILL.md` is what the harness reads. The command it runs is
-`AIReaderWeb/tools/prepare.mjs`: `src` and `tools` here are links to the web
-app's code, so there is one copy to maintain, and installing puts the files
-themselves in place. Copy the folder with `install.sh` or `cp -RL`; a plain copy
-leaves the links behind.
+`skills/prepare-book/SKILL.md` is what the harness reads, and
+`agents/explain-words.md` the agent Claude Code sends out: low effort, because
+most of what a model writes here is otherwise thinking nobody sees. The command
+it runs is `AIReaderWeb/tools/prepare.mjs`: `src` and `tools` here are links to
+the web app's code, so there is one copy to maintain, and installing puts the
+files themselves in place. Copy the folder with `install.sh` or `cp -RL`; a
+plain copy leaves the links behind.

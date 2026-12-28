@@ -78,11 +78,10 @@ function checkPassages() {
   check("a later passage is shown what came before", long[1].before.endsWith("dort bien.") && question(long[1]).startsWith("Перед отрывком"));
 
   const free = new Set([1, 2, 3, 4, 5, 6]);
-  const entries = readAnswer('```json\n{"entries": [{"w": [3, 1], "lemma": "ne pas", "form_note": "", "meaning": " a\\n b "}, {"w": [3], "lemma": "x", "meaning": "taken"},'
-    + '{"w": 2, "lemma": "avoir", "meaning": "иметь"}, {"w": [4, 5, 6, 7, 8], "lemma": "x", "meaning": "too long"}, {"w": [9], "lemma": "x", "meaning": "no such"}, {"w": [4], "lemma": "x"}]}\n```', free);
-  check("an answer is read, and what breaks the rules is asked again", entries.length === 2 && entries[0].words.join() === "1,3" && entries[0].meaning === "a b"
+  const entries = readAnswer("```\n3, 1 | ne pas | |  a b \n3 | x | | taken\n2 | avoir | иметь\n4,5,6,7,8 | x | | too long\n9 | x | | no such\n4 | x |\n4-5 | x | | a range\n```", free);
+  check("an answer is read, and what breaks the rules is asked again", entries.length === 2 && entries[0].words.join() === "1,3" && entries[0].meaning === "a b" && entries[1].meaning === "иметь"
     && [...free].join() === "4,5,6", `${JSON.stringify(entries)} ${[...free]}`);
-  check("an unreadable answer is no answer", readAnswer("Sorry", new Set([1])) === null);
+  check("an unreadable answer is no answer", readAnswer("Sorry", new Set([1])).length === 0);
 }
 
 /** A service that is busy at first, then leaves words out of its first answer. */
@@ -95,8 +94,8 @@ async function checkService() {
     const text = messages[1].content;
     requests.push({ text, max_tokens, token: request.headers.authorization });
     const status = request.headers.authorization !== "Bearer good" ? 401 : requests.length === 1 ? 429 : 200;
-    const whole = JSON.parse(mockAnswer(text));
-    const content = JSON.stringify({ entries: requests.length === 2 ? whole.entries.slice(0, 2) : whole.entries });
+    const whole = mockAnswer(text);
+    const content = requests.length === 2 ? whole.split("\n").slice(0, 2).join("\n") : whole;
     response.writeHead(status, { "Content-Type": "application/json" });
     response.end(JSON.stringify(status === 200 ? { choices: [{ message: { role: "assistant", content } }] } : { message: "no" }));
   });
@@ -163,16 +162,16 @@ async function checkRun() {
     const both = [1, 2].map((agent) => ids(next(byHand, agent, 2)));
     check("two agents are handed different passages", both[0].length === 5 && both[1].length === 5 && !both[0].some((given) => both[1].includes(given)), both.join(" | "));
     const [first] = byHand.passages;
-    const short = answer(byHand, JSON.stringify({ [first.id]: [{ w: [1, 2], lemma: "le petit", meaning: "маленький" }], "9:9": [] }));
+    const short = answer(byHand, `=== ${first.id}\n1,2 | le petit | | маленький\n=== 9:9\n1 | x | | x`);
     check("an answer that leaves words out says which", short[0].startsWith(`${first.id}: still to explain: 3, 4, 5`) && short[1] === "9:9: no such passage", short.join(" | "));
     check("the rest of the passage is asked for again", next(await open(), 1, 2).includes("Объясни только слова с номерами: 3, 4, 5"));
-    check("an answer that is not JSON keeps nothing", (() => { try { answer(byHand, "{oops"); } catch (error) { return error.message.includes("nothing was kept"); } })());
+    check("an answer that names no passage keeps nothing", (() => { try { answer(byHand, "1 | le | | x"); } catch (error) { return error.message.includes("nothing was kept"); } })());
     for (const agent of [1, 2]) {
       // Bounded, so that answers going astray fail the check rather than hang it.
       for (let turn = 0; turn < 20; turn++) {
         const shown = next(await open(), agent, 2);
-        const parts = shown.split(/^=== /m).slice(1).map((part) => [part.slice(0, part.indexOf("\n")), JSON.parse(mockAnswer(part)).entries]);
-        answer(await open(), JSON.stringify(Object.fromEntries(parts)));
+        if (!ids(shown).length) break;
+        answer(await open(), shown.split(/^=== /m).slice(1).map((part) => `=== ${part.slice(0, part.indexOf("\n"))}\n${mockAnswer(part)}`).join("\n"));
       }
     }
     const finished = await open();

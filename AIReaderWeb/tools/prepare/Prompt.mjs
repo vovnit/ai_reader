@@ -22,17 +22,19 @@ export function systemPrompt(language) {
 Слова записи могут стоять не подряд. Свободные сочетания не объединяй: каждое слово в них — отдельная запись. Больше четырёх слов в записи не бывает.
 
 Для каждой записи напиши:
-- w — номера её слов;
-- lemma — начальная (словарная) форма слова или всего выражения, на языке книги;
-- form_note — коротко, в какой форме это стоит в тексте («мн. ч.», «прош. вр., 3 л. ед. ч.»); пусто, если это и есть начальная форма;
-- meaning — что это значит здесь, в этом предложении, коротко, как в карманном словаре. Не перечисляй других значений.
+- номера её слов через запятую;
+- начальную (словарную) форму слова или всего выражения, на языке книги;
+- коротко, в какой форме это стоит в тексте («мн. ч.», «прош. вр., 3 л. ед. ч.»); пусто, если это и есть начальная форма;
+- что это значит здесь, в этом предложении, коротко, как в карманном словаре. Не перечисляй других значений.
 
 Одно и то же слово в разных местах отрывка — разные записи: в каждом месте своё значение.
 Слово с апострофом (l'homme, qu'il) объясни целиком.
 Имя или название объясни только по отрывку, а не по тому, что ты знаешь о книге. Не рассказывай, что случится дальше.
 
-Ответ — только JSON-объект, без пояснений вокруг; form_note и meaning — на языке «${language}»:
-{"entries": [{"w": [2, 3], "lemma": "...", "form_note": "...", "meaning": "..."}]}
+Ответ — только записи, каждая на своей строке, четыре поля через «|», без пояснений вокруг; форма и значение — на языке «${language}». Для примера выше по-русски:
+1 | il | | он
+2,3 | avoir l'air | имперф., 3 л. ед. ч. | выглядел
+4 | content | | довольным
 Каждый номер отрывка должен войти ровно в одну запись, ни одного не пропускай.`;
 }
 
@@ -45,31 +47,22 @@ export function question(passage, missing = null) {
   ].filter((part) => part !== null).join("\n");
 }
 
-const clean = (value) => (typeof value === "string" ? value.split(/\s+/).filter(Boolean).join(" ") : "");
-
-/** The entries in a reply, or null when it cannot be read; `free` as in `readEntries`. */
-export function readAnswer(content, free) {
-  try {
-    return readEntries(JSON.parse(content.slice(content.indexOf("{"), content.lastIndexOf("}") + 1)).entries, free);
-  } catch {
-    return null;
-  }
-}
-
 /**
- * The entries as `{ words, lemma, form_note, meaning }`, or null when `items`
- * is no list. `free` is the set of numbers not explained yet; the
- * ones an entry takes are removed from it, so no word gets two. An entry
- * that breaks the rules is left out, and its words stay free.
+ * The entries in an answer, `{ words, lemma, form_note, meaning }`, a line
+ * each: JSON would more than double what the model has to write. `free` is
+ * the set of numbers not explained yet; the ones an entry takes are removed
+ * from it, so no word gets two. A line that breaks the rules is left out,
+ * and its words stay free.
  */
-export function readEntries(items, free) {
-  if (!Array.isArray(items)) return null;
-
+export function readAnswer(content, free) {
   const entries = [];
-  for (const item of items) {
-    const words = [...new Set([item?.w].flat().map(Number))].sort((a, b) => a - b);
-    const [lemma, form_note, meaning] = [item?.lemma, item?.form_note, item?.meaning].map(clean);
-    if (!lemma || !meaning || !words.length || words.length > longestEntry || !words.every((word) => free.has(word))) continue;
+  for (const line of content.split("\n")) {
+    const [numbers, lemma, ...rest] = line.split("|").map((field) => field.trim());
+    // A model may leave the empty note out altogether.
+    const [form_note, meaning] = rest.length > 1 ? [rest[0], rest.slice(1).join("|")] : ["", rest[0]];
+    if (!/^\d+(\s*,\s*\d+)*$/.test(numbers) || !lemma || !meaning) continue;
+    const words = [...new Set(numbers.split(",").map(Number))].sort((a, b) => a - b);
+    if (words.length > longestEntry || !words.every((word) => free.has(word))) continue;
     words.forEach((word) => free.delete(word));
     entries.push({ words, lemma, form_note, meaning });
   }
@@ -82,10 +75,8 @@ export function mockAnswer(text) {
   const words = [...text.matchAll(/([^\s[\]]+)\[(\d+)\]/g)].map(([, spelling, number]) => ({ spelling, number: Number(number) }));
   const groups = asked ? words.filter(({ number }) => asked.includes(number)).map((word) => [word])
     : [words.slice(0, 2), ...words.slice(2).map((word) => [word])];
-  return JSON.stringify({
-    entries: groups.map((group) => {
-      const spelling = group.map((word) => word.spelling).join(" ");
-      return { w: group.map((word) => word.number), lemma: spelling.toLowerCase(), form_note: "", meaning: `«${spelling}» на этом месте (макет)` };
-    }),
-  });
+  return groups.map((group) => {
+    const spelling = group.map((word) => word.spelling).join(" ");
+    return `${group.map((word) => word.number).join(",")} | ${spelling.toLowerCase()} | | «${spelling}» на этом месте (макет)`;
+  }).join("\n");
 }

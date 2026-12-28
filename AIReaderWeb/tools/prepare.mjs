@@ -22,7 +22,7 @@ The token is read from MISTRAL_API_KEY. --endpoint mock://ai costs nothing.
 Without an endpoint, for agents that explain the words themselves:
        prepare.mjs rules                                 what to answer, and how
        prepare.mjs next book.epub --agent 3 --agents 8   the next passages of agent 3
-       prepare.mjs answer book.epub < answer.json        checks an answer and keeps it
+       prepare.mjs answer book.epub < answer.txt         checks an answer and keeps it
        prepare.mjs status book.epub                      how much is left
        prepare.mjs pack book.epub                        writes the prepared book
 
