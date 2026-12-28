@@ -23,7 +23,7 @@ void LookupFeature::start() {
             Prepared prepared;
             prepared.explanation = PreparedWords::explanation(place);
             if (prepared.explanation) {
-                prepared.entry = DictionaryDatabase::shared().articlesFor(prepared.explanation->lemma, packs);
+                prepared.entry = DictionaryDatabase::shared().articlesFor(prepared.explanation->headword(), packs);
             }
             return prepared;
         },

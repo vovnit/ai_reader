@@ -44,7 +44,9 @@ only sends the agents out. For better explanations, ask for a larger model.
 `skills/prepare-book/SKILL.md` is what the harness reads, and
 `agents/explain-words.md` the agent Claude Code sends out: low effort, because
 most of what a model writes here is otherwise thinking nobody sees. The command
-it runs is `AIReaderWeb/tools/prepare.mjs`: `src` and `tools` here are links to
-the web app's code, so there is one copy to maintain, and installing puts the
-files themselves in place. Copy the folder with `install.sh` or `cp -RL`; a
-plain copy leaves the links behind.
+it runs is `AIReaderWeb/tools/prepare.mjs`: `src`, `tools` and
+`dictionary.sqlite3` here are links into the web app, so there is one copy to
+maintain, and installing puts the files themselves in place. Copy the folder
+with `install.sh` or `cp -RL`; a plain copy leaves the links behind. The
+dictionary is made from Lexique 4 and the Russian Wiktionary, under CC BY-SA 4.0
+([credits](../README.md#dictionaries)).

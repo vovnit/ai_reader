@@ -136,10 +136,12 @@ these, open every copy:
 - **A prepared book.** The explanations packed in an EPUB, a file a chapter at
   `META-INF/aireader-words/<chapter>.json`, are written only by
   `AIReaderWeb/tools/prepare.mjs` and read by `PreparedChapter` in all three
-  (Kindle `.cpp`, web `.js`, iOS `.swift`), rule for rule. A word's place is
-  its paragraph and a range counted in letters and digits, since offsets,
-  spaces and word boundaries differ between the apps. The prompt has no twins;
-  its mock is in `tools/prepare/Prompt.mjs`, not in `MockAI`.
+  (Kindle `.cpp`, web `.js`, iOS `.swift`), rule for rule. A word's place is its
+  paragraph and a range counted in letters and digits, since offsets, spaces and
+  word boundaries differ between the apps. Its `dictionary` names the headword
+  and quotes the sense, since numbers in the pack change when it is rebuilt; the
+  entry views show that sense in bold. The prompt has no twins; its mock is in
+  `tools/prepare/Prompt.mjs`, not in `MockAI`.
 - **A photographed page.** The finger finder, the word it points at and
   each word's place on the photo — `RGBImage`, `SkinMask`, `FingerShape`,
   `FingerFinder`, `PointedWord`, `PhotoWord`, `PhotoPassage` — are alike in

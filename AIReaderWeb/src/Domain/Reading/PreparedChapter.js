@@ -19,7 +19,8 @@ export const letterCount = (text) => [...lettersOf(text)].length;
 /**
  * The explanation for the word at `start`..`end` of the chapter's text, or
  * null when the file has none. `file` is the parsed JSON:
- * `{ paragraphs: [{ letters, entries: [{ at: [[from, to]], lemma, form_note, meaning }] }] }`.
+ * `{ paragraphs: [{ letters, entries: [{ at: [[from, to]], lemma, form_note, meaning, dictionary }] }] }`,
+ * `dictionary` being its entry there and the sense it has here, `{ word, sense }`, if any.
  */
 export function preparedExplanation(file, chapterText, start, end) {
   if (!Array.isArray(file?.paragraphs)) return null;
@@ -37,5 +38,5 @@ export function preparedExplanation(file, chapterText, start, end) {
   const to = from + letterCount(chapterText.slice(start, end));
   const entry = entries.find(({ at }) => at.some(([first, last]) => first < to && from < last));
   // Written from the book itself, not guessed for want of a dictionary entry.
-  return entry ? { lemma: entry.lemma, formNote: entry.form_note, meaning: entry.meaning, guessed: false, confidence: 1 } : null;
+  return entry ? { lemma: entry.lemma, formNote: entry.form_note, meaning: entry.meaning, guessed: false, confidence: 1, reference: entry.dictionary ?? null } : null;
 }

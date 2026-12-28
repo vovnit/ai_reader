@@ -9,6 +9,8 @@ struct DictionaryEntryFeature {
     struct State: Equatable {
         let lemma: String
         let articles: [DictionaryLookup.Article]
+        /// The sense the word has in its place, when a prepared book says.
+        let sense: String?
     }
 
     enum Action: Equatable {}
@@ -25,6 +27,7 @@ struct DictionaryEntryView: View {
                 Section {
                     ForEach(Array(article.senses.enumerated()), id: \.offset) { index, sense in
                         Text("\(index + 1).  \(sense)")
+                            .bold(sense == store.sense)
                     }
                 } header: {
                     HStack(alignment: .firstTextBaseline) {

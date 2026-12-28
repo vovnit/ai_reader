@@ -6,6 +6,13 @@
 #include <optional>
 #include <string>
 
+/// The dictionary entry a word belongs to, and the sense it has in its place,
+/// in the dictionary's own words; "" when that is not known.
+struct DictionaryReference {
+    std::string word;
+    std::string sense;
+};
+
 /// What the model produces for a looked-up word.
 struct WordExplanation {
     /// The dictionary form of the word.
@@ -18,6 +25,11 @@ struct WordExplanation {
     bool guessed = false;
     /// The model's own confidence, from 0 to 1.
     double confidence = 0;
+    /// Only a prepared book gives one; it is not stored with a lookup.
+    std::optional<DictionaryReference> reference = std::nullopt;
+
+    /// The headword the dictionary has the word under.
+    const std::string& headword() const { return reference ? reference->word : lemma; }
 
     Json toJson() const;
     /// Reads the JSON object out of a reply, tolerating text around it.

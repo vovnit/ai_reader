@@ -290,6 +290,15 @@ delete it only when done with the book, or running the command again pays for
 everything again. `--language`, `--endpoint`, `--model` and `--output` are there
 too, and `--endpoint mock://ai` tries it all for free.
 
+Words of a French book are also linked to the bundled dictionary, without asking
+the model: the entry whose sense is worded most like the explanation is the one.
+*Dictionary entry* then opens the right headword, *tromper* for *se tromper*,
+with that sense in bold: *son*, "sound", rather than *son*, "his". A sense
+matched by its wording can now and then be the wrong one. The prepared book
+quotes the senses, so passing one on means crediting the dictionary, as
+[below](#dictionaries). A book prepared before this gets the links by running
+the same command again; explanations already there are not asked for anew.
+
 Claude Code, Codex and other AI harnesses can do it without an API key, their
 own agents writing the explanations: [`Skill/`](Skill/README.md) is a skill to
 install in them.

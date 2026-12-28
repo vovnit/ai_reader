@@ -30,7 +30,7 @@ export class LookupFeature extends Feature {
       this.explanation = prepared ?? cached ?? (await explainWord(this.context.word, this.context.sentence, this.#env.settings.ai(), tools));
       // The cache is also the list of words met: a prepared word joins it too.
       if (!cached || cached.meaning !== this.explanation.meaning) await this.#env.lookups.save(this.context, this.explanation);
-      this.entry = await this.#env.dictionary.articlesFor(this.explanation.lemma, tools.packs);
+      this.entry = await this.#env.dictionary.articlesFor(this.explanation.reference?.word ?? this.explanation.lemma, tools.packs);
     } catch (error) {
       this.error = error.message;
       // Offline, or the model unreachable: the dictionaries, a book's own

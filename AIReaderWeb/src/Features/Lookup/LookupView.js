@@ -40,7 +40,7 @@ export function lookupBody(env, navigator, feature, link = null) {
     h("p", { class: "lemma" }, h("strong", {}, explanation.lemma), explanation.formNote ? h("small", {}, explanation.formNote) : null),
     h("div", { class: "buttons" },
       // Only when the dictionary really has the lemma; a guess has no entry.
-      entry.length ? button("Dictionary entry", () => navigator.push(new EntryView(navigator, explanation.lemma, entry))) : null,
+      entry.length ? button("Dictionary entry", () => navigator.push(new EntryView(navigator, explanation.lemma, entry, explanation.reference?.sense))) : null,
       scope.corpus ? button("X-ray", () => navigator.push(new XRayView(env, navigator, context.word, link))) : null,
       button("Ask AI", () => navigator.push(new ChatView(env, navigator, chat)))),
     h("hr"),

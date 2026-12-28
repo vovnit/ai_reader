@@ -1,5 +1,6 @@
 // What the model produces for a looked-up word:
-// `{ lemma, formNote, meaning, guessed, confidence }`.
+// `{ lemma, formNote, meaning, guessed, confidence }`. One a book was prepared
+// with may also have a `reference`, `{ word, sense }`: its dictionary entry.
 
 export function explanationJson(explanation) {
   return JSON.stringify({

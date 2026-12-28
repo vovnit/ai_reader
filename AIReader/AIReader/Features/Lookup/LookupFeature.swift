@@ -77,7 +77,7 @@ struct LookupFeature {
                         if cached?.meaning != prepared.meaning {
                             await cache.save(context: context, explanation: prepared)
                         }
-                        await send(.explained(prepared, entry: await dictionary.articles(lemma: prepared.lemma)))
+                        await send(.explained(prepared, entry: await dictionary.articles(lemma: prepared.headword)))
                         return
                     }
                     if let cached {
@@ -121,7 +121,11 @@ struct LookupFeature {
 
             case .entryTapped:
                 guard let explanation = state.explanation, !state.entry.isEmpty else { return .none }
-                state.path.append(.entry(DictionaryEntryFeature.State(lemma: explanation.lemma, articles: state.entry)))
+                state.path.append(.entry(DictionaryEntryFeature.State(
+                    lemma: explanation.lemma,
+                    articles: state.entry,
+                    sense: explanation.reference?.sense
+                )))
                 return .none
 
             case .xrayTapped:

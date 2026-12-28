@@ -41,6 +41,10 @@ std::optional<PreparedChapter> PreparedChapter::parse(const std::string& text) {
             // Written from the book itself, not guessed for want of a
             // dictionary entry.
             entry.explanation = {given.at("lemma").string(), given.at("form_note").string(), given.at("meaning").string(), false, 1};
+            const Json& dictionary = given.at("dictionary");
+            if (dictionary.isObject()) {
+                entry.explanation.reference = DictionaryReference{dictionary.at("word").string(), dictionary.at("sense").string()};
+            }
             paragraph.entries.push_back(std::move(entry));
         }
         chapter.paragraphs_.push_back(std::move(paragraph));

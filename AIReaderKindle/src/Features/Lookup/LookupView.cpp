@@ -28,9 +28,10 @@ GtkWidget* rendered(Env& env, const LookupFeature& feature, Navigator& navigator
         // Only when the dictionary really has the lemma; a guess has no entry.
         if (!feature.entry().empty()) {
             std::string lemma = explanation->lemma;
+            std::string sense = explanation->reference ? explanation->reference->sense : "";
             auto articles = feature.entry();
-            gtk_box_pack_start(GTK_BOX(line), Widgets::button("Dictionary entry", [&navigator, lemma, articles] {
-                EntryView::open(navigator, lemma, articles);
+            gtk_box_pack_start(GTK_BOX(line), Widgets::button("Dictionary entry", [&navigator, lemma, articles, sense] {
+                EntryView::open(navigator, lemma, articles, sense);
             }), FALSE, FALSE, 0);
         }
         // What the book, rather than the dictionary, says the word is.

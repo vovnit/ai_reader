@@ -83,7 +83,8 @@ Without subagents, do the same yourself: agent 1 of 1, until it is done.
 ## 3. Keep going until nothing is left
 
 When agents return, run `PREPARE status "book.epub" --language "LANGUAGE"`. For
-each that had more left, start a fresh one with the same number. Answers are
+each that had more left, start a new one with the same number and the whole
+task; do not send the old one on, its long conversation costs more. Answers are
 kept as they arrive, so an agent that failed is simply started again, and the
 user can stop at any point and continue another day.
 
@@ -92,7 +93,9 @@ If a word is refused three times over, leave it: the app looks it up as usual.
 ## 4. Pack
 
 Run `PREPARE pack "book.epub" --language "LANGUAGE"`. This can also be done
-early, to read what is ready so far.
+early, to read what is ready so far. In a French book it also links each word to
+its entry in the apps' dictionary; a book prepared before it did that only needs
+packing again.
 
 Tell the user where the prepared book is, how many words have no explanation, if
 any, and that:

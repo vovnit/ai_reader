@@ -17,17 +17,18 @@ import { runAgents, stretches } from "../prepare/Agents.mjs";
 import { explainPassage } from "../prepare/Explain.mjs";
 import { Book } from "../prepare/Book.mjs";
 import { answer, next } from "../prepare/ByHand.mjs";
+import { Dictionary } from "../prepare/Dictionary.mjs";
 import { passagesOf } from "../prepare/Passages.mjs";
 import { mockAnswer, question, readAnswer } from "../prepare/Prompt.mjs";
 import { check } from "./Check.mjs";
 import { freshEnv } from "./Env.mjs";
 
-const entry = (at, lemma, meaning) => ({ at, lemma, form_note: "", meaning });
+const entry = (at, lemma, meaning, dictionary) => ({ at, lemma, form_note: "", meaning, dictionary });
 const sample = {
   language: "Russian",
   paragraphs: [
     { letters: "Oui", entries: [entry([[0, 3]], "oui", "первое")] },
-    { letters: "Ilnavaitpaslairgai", entries: [entry([[2, 8], [8, 11]], "ne pas avoir", "не имел"), entry([[11, 15]], "l'air", "вид")] },
+    { letters: "Ilnavaitpaslairgai", entries: [entry([[2, 8], [8, 11]], "ne pas avoir", "не имел"), entry([[11, 15]], "l'air", "вид", { word: "air", sense: "воздух" })] },
     { letters: "Oui", entries: [entry([[0, 3]], "oui", "второе")] },
   ],
 };
@@ -41,6 +42,8 @@ function checkPlaces() {
   check("a prepared word is found by its place", meaningOf("n’avait") === "не имел" && meaningOf("l’air") === "вид", `${meaningOf("n’avait")} ${meaningOf("l’air")}`);
   check("any word of an expression finds it, however the app splits words", meaningOf("avait") === "не имел" && meaningOf("pas") === "не имел" && meaningOf("air") === "вид");
   check("the same words elsewhere in the chapter are another place", meaningOf("Oui") === "первое" && meaningOf("Oui", 10) === "второе");
+  const reference = (word) => preparedExplanation(sample, text, text.indexOf(word), text.indexOf(word) + word.length).reference;
+  check("a prepared word points to its dictionary entry, when it has one", reference("air").word === "air" && reference("air").sense === "воздух" && reference("pas") === null);
   check("a word not prepared is not found", meaningOf("gai") === undefined && meaningOf("Non") === undefined);
 }
 
@@ -82,6 +85,25 @@ function checkPassages() {
   check("an answer is read, and what breaks the rules is asked again", entries.length === 2 && entries[0].words.join() === "1,3" && entries[0].meaning === "a b" && entries[1].meaning === "иметь"
     && [...free].join() === "4,5,6", `${JSON.stringify(entries)} ${[...free]}`);
   check("an unreadable answer is no answer", readAnswer("Sorry", new Set([1])).length === 0);
+}
+
+async function checkDictionary() {
+  check("a book in another language has no dictionary", (await Dictionary.open("en")) === null);
+  const dictionary = await Dictionary.open("fr");
+  const cases = [
+    ["son", "son", "звук", "son: звук, звучание"],
+    ["son", "son", "его", "son: его (её)"],
+    ["est", "être", "является", "être: "],
+    ["me trompe", "se tromper", "обманываю", "tromper: обманывать, вводить в заблуждение"],
+    ["ne sais pas", "savoir (ne … pas)", "не умею", "savoir: уметь, мочь"],
+    ["grandes personnes", "grande personne", "взрослые", "grand: взрослый; старший"],
+    ["à peine", "à peine", "едва", null],
+    ["Marie", "Marie", "Мари (имя)", null],
+  ];
+  for (const [words, lemma, meaning, expected] of cases) {
+    const found = await dictionary.reference(words.split(" "), { lemma, meaning });
+    check(`“${words}”, “${meaning}”, ${expected ? "has its dictionary entry" : "has no dictionary entry"}`, (found && `${found.word}: ${found.sense}`) === expected, JSON.stringify(found));
+  }
 }
 
 /** A service that is busy at first, then leaves words out of its first answer. */
@@ -186,6 +208,8 @@ async function checkRun() {
     const lookup = new LookupFeature(env, reader.wordAt(reader.chapterText.indexOf("content")));
     await lookup.start();
     check("a tapped word is explained from the book, without the model", lookup.explanation?.meaning === "«content» на этом месте (макет)" && !lookup.error, lookup.error || lookup.explanation?.meaning);
+    const { reference } = lookup.explanation;
+    check("its dictionary entry opens", reference?.word === "content" && lookup.entry.length > 0 && lookup.entry.every((article) => article.lemma === "content"), JSON.stringify(reference));
     check("a prepared word joins the words met", (await env.lookups.all(id)).some((met) => met.word === "content"));
   } finally {
     rmSync(folder, { recursive: true, force: true });
@@ -196,6 +220,7 @@ export async function checkPrepared() {
   checkPlaces();
   await checkAgents();
   checkPassages();
+  await checkDictionary();
   await checkService();
   await checkRun();
 }

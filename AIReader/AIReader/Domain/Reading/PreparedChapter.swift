@@ -32,6 +32,7 @@ struct PreparedChapter: Decodable, Sendable {
         let lemma: String
         let form_note: String
         let meaning: String
+        let dictionary: DictionaryReference?
     }
 
     let paragraphs: [Paragraph]
@@ -65,7 +66,14 @@ struct PreparedChapter: Decodable, Sendable {
         // Written from the book itself, not guessed for want of a dictionary
         // entry.
         return entry.map {
-            WordExplanation(lemma: $0.lemma, formNote: $0.form_note, meaning: $0.meaning, guessed: false, confidence: 1)
+            WordExplanation(
+                lemma: $0.lemma,
+                formNote: $0.form_note,
+                meaning: $0.meaning,
+                guessed: false,
+                confidence: 1,
+                reference: $0.dictionary
+            )
         }
     }
 

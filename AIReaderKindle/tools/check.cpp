@@ -2315,7 +2315,7 @@ static void checkPreparedChapter() {
         "{\"letters\":\"Oui\",\"entries\":[{\"at\":[[0,3]],\"lemma\":\"oui\",\"form_note\":\"\",\"meaning\":\"первое\"}]},"
         "{\"letters\":\"Ilnavaitpaslairgai\",\"entries\":["
         "{\"at\":[[2,8],[8,11]],\"lemma\":\"ne pas avoir\",\"form_note\":\"\",\"meaning\":\"не имел\"},"
-        "{\"at\":[[11,15]],\"lemma\":\"l'air\",\"form_note\":\"\",\"meaning\":\"вид\"}]},"
+        "{\"at\":[[11,15]],\"lemma\":\"l'air\",\"form_note\":\"\",\"meaning\":\"вид\",\"dictionary\":{\"word\":\"air\",\"sense\":\"воздух\"}}]},"
         "{\"letters\":\"Oui\",\"entries\":[{\"at\":[[0,3]],\"lemma\":\"oui\",\"form_note\":\"\",\"meaning\":\"второе\"}]}]}");
     check("a prepared chapter is read", prepared.has_value());
     if (!prepared) return;
@@ -2329,6 +2329,12 @@ static void checkPreparedChapter() {
     check("any word of an expression finds it, however the app splits words",
           meaningOf("avait") == "не имел" && meaningOf("pas") == "не имел" && meaningOf("air") == "вид");
     check("the same words elsewhere in the chapter are another place", meaningOf("Oui") == "первое" && meaningOf("Oui", 12) == "второе", meaningOf("Oui", 12));
+    auto referenceOf = [&](const std::string& word) {
+        int start = static_cast<int>(text.find(word));
+        return prepared->explanation(text, start, start + static_cast<int>(word.size()))->reference;
+    };
+    check("a prepared word points to its dictionary entry, when it has one",
+          referenceOf("air") && referenceOf("air")->word == "air" && referenceOf("air")->sense == "воздух" && !referenceOf("pas"));
     check("a word not prepared is not found", meaningOf("gai").empty() && meaningOf("Non").empty());
     check("another JSON is no prepared chapter", !PreparedChapter::parse("[]") && !PreparedChapter::parse("x"));
 }
@@ -2340,7 +2346,10 @@ static void checkPreparedBook(const std::string& path) {
     if (!document || !document->isPrepared) return;
     int words = 0;
     int found = 0;
+    int pointed = 0;
+    int opened = 0;
     std::string missed;
+    DictionaryPack bundled;
     for (size_t index = 0; index < document->chapters.size(); ++index) {
         const std::string& text = document->chapters[index].text;
         WordContext context(text, document->language);
@@ -2349,13 +2358,27 @@ static void checkPreparedBook(const std::string& path) {
             offset = word ? word->end : static_cast<int>(g_utf8_next_char(text.c_str() + offset) - text.c_str());
             if (!word || Text::lower(word->word).find_first_not_of("0123456789.,") == std::string::npos) continue;
             ++words;
-            if (PreparedWords::explanation({path, static_cast<int>(index), text, word->start, word->end})) ++found;
-            else if (missed.size() < 200) missed += " " + word->word;
+            auto explanation = PreparedWords::explanation({path, static_cast<int>(index), text, word->start, word->end});
+            if (!explanation) {
+                if (missed.size() < 200) missed += " " + word->word;
+                continue;
+            }
+            ++found;
+            if (!explanation->reference) continue;
+            ++pointed;
+            for (const auto& article : DictionaryDatabase::shared().articlesFor(explanation->headword(), {bundled})) {
+                const std::string& sense = explanation->reference->sense;
+                if (sense.empty() || std::count(article.senses.begin(), article.senses.end(), sense)) {
+                    ++opened;
+                    break;
+                }
+            }
         }
     }
     check("a prepared book explains the words a tap finds", words > 0 && found >= words * 0.99,
           std::to_string(found) + " of " + std::to_string(words) + ", not" + missed);
-    std::printf("      %d of %d words prepared%s%s\n", found, words, missed.empty() ? "" : "; not:", missed.c_str());
+    check("their dictionary entries open, with the sense each has", opened >= pointed * 0.99, std::to_string(opened) + " of " + std::to_string(pointed));
+    std::printf("      %d of %d words prepared, %d with a dictionary entry%s%s\n", found, words, opened, missed.empty() ? "" : "; not:", missed.c_str());
 }
 
 int main(int argc, char** argv) {

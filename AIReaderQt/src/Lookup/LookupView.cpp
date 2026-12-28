@@ -50,8 +50,9 @@ void LookupView::render() {
     // Only when the dictionary really has the lemma; a guess has no entry.
     if (!feature_.entry().empty()) {
         std::string lemma = explanation->lemma;
+        std::string sense = explanation->reference ? explanation->reference->sense : "";
         auto articles = feature_.entry();
-        action("Dictionary entry", [this, lemma, articles] { navigator.push(new EntryView(navigator, lemma, articles)); });
+        action("Dictionary entry", [this, lemma, articles, sense] { navigator.push(new EntryView(navigator, lemma, articles, sense)); });
     }
     // What the book, rather than the dictionary, says the word is.
     if (link_.scope.corpus) {
