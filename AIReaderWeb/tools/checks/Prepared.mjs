@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { mkdtempSync, openAsBlob, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { preparedExplanation, preparedPath } from "../../src/Domain/Reading/PreparedChapter.js";
 import { LookupFeature } from "../../src/Features/Lookup/LookupFeature.js";
 import { ReaderFeature } from "../../src/Features/Reader/ReaderFeature.js";
@@ -18,6 +19,7 @@ import { explainPassage } from "../prepare/Explain.mjs";
 import { Book } from "../prepare/Book.mjs";
 import { answer, next } from "../prepare/ByHand.mjs";
 import { Dictionary } from "../prepare/Dictionary.mjs";
+import { isMisnumbered } from "../prepare/Numbering.mjs";
 import { passagesOf } from "../prepare/Passages.mjs";
 import { mockAnswer, question, readAnswer } from "../prepare/Prompt.mjs";
 import { check } from "./Check.mjs";
@@ -84,11 +86,17 @@ function checkPassages() {
   const entries = readAnswer("```\n3, 1 | ne pas | |  a b \n3 | x | | taken\n2 | avoir | иметь\n4,5,6,7,8 | x | | too long\n9 | x | | no such\n4 | x |\n4-5 | x | | a range\n```", free);
   check("an answer is read, and what breaks the rules is asked again", entries.length === 2 && entries[0].words.join() === "1,3" && entries[0].meaning === "a b" && entries[1].meaning === "иметь"
     && [...free].join() === "4,5,6", `${JSON.stringify(entries)} ${[...free]}`);
+  const [slip] = passagesOf(["No one was there when the old dog came home."], "en");
+  const lemmas = ["no", "one", "be", "there", "when", "the", "old", "dog", "come", "home"];
+  const numbered = (names) => names.map((lemma, index) => ({ words: [index + 1], lemma, form_note: "", meaning: "x" }));
+  check("numbers that slipped are noticed", isMisnumbered(slip.text, numbered(["no one", ...lemmas.slice(2)])) && !isMisnumbered(slip.text, numbered(lemmas)));
   check("an unreadable answer is no answer", readAnswer("Sorry", new Set([1])).length === 0);
 }
 
 async function checkDictionary() {
   check("a book in another language has no dictionary", (await Dictionary.open("en")) === null);
+  const wrong = await Dictionary.open("en", fileURLToPath(new URL("../../dictionary.sqlite3", import.meta.url))).catch((error) => error.message);
+  check("a dictionary given for another language is refused", `${wrong}`.includes("dictionary of “fr”"), `${wrong}`);
   const dictionary = await Dictionary.open("fr");
   const cases = [
     ["son", "son", "звук", "son: звук, звучание"],
@@ -187,6 +195,12 @@ async function checkRun() {
     const short = answer(byHand, `=== ${first.id}\n1,2 | le petit | | маленький\n=== 9:9\n1 | x | | x`);
     check("an answer that leaves words out says which", short[0].startsWith(`${first.id}: still to explain: 3, 4, 5`) && short[1] === "9:9: no such passage", short.join(" | "));
     check("the rest of the passage is asked for again", next(await open(), 1, 2).includes("Объясни только слова с номерами: 3, 4, 5"));
+    const second = byHand.passages[1];
+    const spelled = [...second.text.matchAll(/([^\s[\]]+)\[/g)].map(([, word]) => word);
+    const slipped = spelled.slice(1).map((word, index) => `${index + 1} | ${word} | | x`).join("\n");
+    check("an answer whose numbers slipped is not kept, and says where", answer(byHand, `=== ${second.id}\n${slipped}`)[0].includes(`not kept, the numbers slipped: 1 is “${spelled[0]}”, not “${spelled[1]}”`) && byHand.left(second).size === spelled.length);
+    byHand.progress.add(second, spelled.slice(1).map((lemma, index) => ({ words: [index + 1], lemma, form_note: "", meaning: "x" })));
+    check("one kept before is asked for again", (await open()).left(second).size === spelled.length);
     check("an answer that names no passage keeps nothing", (() => { try { answer(byHand, "1 | le | | x"); } catch (error) { return error.message.includes("nothing was kept"); } })());
     for (const agent of [1, 2]) {
       // Bounded, so that answers going astray fail the check rather than hang it.

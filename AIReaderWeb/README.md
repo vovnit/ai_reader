@@ -90,11 +90,11 @@ place and packs the explanations into a copy of the EPUB, which every app reads;
 the [main README](../README.md#preparing-a-whole-book) says what it does and
 costs. `tools/prepare.mjs` is the command and `tools/prepare/` its parts:
 `Passages` cuts the book, `Agents` shares it out, `Explain` and `Prompt` ask,
-`Progress` keeps the answers, `Dictionary` links them to its entries, `Pack`
-writes the file. `ByHand` hands passages to agents that are a model themselves,
-for the [skill](../Skill/README.md). It lives here because it reads the book
-with this app's own loader, so its chapters and paragraphs are the ones the apps
-show.
+`Numbering` notices an answer given to the wrong words, `Progress` keeps the
+answers, `Dictionary` links them to its entries, `Pack` writes the file.
+`ByHand` hands passages to agents that are a model themselves, for the
+[skill](../Skill/README.md). It lives here because it reads the book with this
+app's own loader, so its chapters and paragraphs are the ones the apps show.
 
 ## Hosting on Cloudflare
 

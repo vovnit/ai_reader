@@ -68,7 +68,9 @@ Give each this task, filled in and otherwise unchanged:
 >    1 | il | | он
 >    END
 >    ```
->    It names any words still to explain; hand in just those.
+>    It names any words still to explain; hand in just those. If it says the
+>    numbers slipped, answer that passage again, each number beside its own
+>    word.
 > 4. Repeat 2 and 3 until `next` says the stretch is done, or you have done
 >    three rounds. Then stop and reply with one line: done, or more left.
 >
@@ -93,9 +95,13 @@ If a word is refused three times over, leave it: the app looks it up as usual.
 ## 4. Pack
 
 Run `PREPARE pack "book.epub" --language "LANGUAGE"`. This can also be done
-early, to read what is ready so far. In a French book it also links each word to
-its entry in the apps' dictionary; a book prepared before it did that only needs
-packing again.
+early, to read what is ready so far, and again at any time: it asks no model.
+
+It also links each word to its entry in a dictionary. For a French book that is
+the one the apps ship with. For another language, add `--dictionary
+"pack.sqlite3"` if the user has a dictionary pack of it (in AIReader's
+repository, `DictionaryTool/` builds them, such as `English-Russian.sqlite3`);
+the entries open in an app that has a dictionary with them too.
 
 Tell the user where the prepared book is, how many words have no explanation, if
 any, and that:

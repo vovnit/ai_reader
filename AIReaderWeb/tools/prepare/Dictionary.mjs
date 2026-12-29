@@ -1,5 +1,5 @@
 // Points an explained word to its entry in the dictionary the apps ship
-// with, and to the sense it has in its place. The explanation already says
+// with, or another pack the reader has added, and to the sense it has in its place. The explanation already says
 // what the word means there, so the sense is the one worded most like it: a
 // model asked to choose from a list thinks about every word, costs three
 // times as much and leaves more of them out.
@@ -7,11 +7,11 @@ import { openAsBlob } from "node:fs";
 import { normalizeWord } from "../../src/Domain/Dictionary/WordNormalizer.js";
 import { DictionaryDatabase, packMetadata } from "../../src/Services/DictionaryDatabase.js";
 
-const file = new URL("../../dictionary.sqlite3", import.meta.url);
+const bundled = new URL("../../dictionary.sqlite3", import.meta.url);
 const pack = { id: 0, name: "", kind: "bundled" };
 
-/** What a French lemma may carry before its headword: ne pas savoir, se tromper, l'air. */
-const carried = /^(?:ne pas |se |s'|l'|la |les? |une? )+/;
+/** What a lemma may carry before its headword: ne pas savoir, se tromper, l'air; to go, the door. */
+const carried = /^(?:ne pas |se |s'|l'|la |les? |une? |to |not |the |an? )+/;
 /** The words an expression can be looked up under; its ne, à and y say nothing about it. */
 const telling = new Set(["noun", "verb", "adj"]);
 
@@ -36,10 +36,12 @@ export class Dictionary {
   #database;
   #found = new Map();
 
-  /** The dictionary for books in `language`, or null when the bundled one is of another. */
-  static async open(language) {
-    const blob = await openAsBlob(file);
-    if ((await packMetadata(blob)).target_language !== language) return null;
+  /** The dictionary for books in `language`: the pack `file`, or without one the bundled pack; null when that is of another language. */
+  static async open(language, file) {
+    const blob = await openAsBlob(file ?? bundled);
+    const { target_language } = await packMetadata(blob);
+    if (file && target_language !== language) throw new Error(`${file} is a dictionary of “${target_language}”, and the book is in “${language}”.`);
+    if (target_language !== language) return null;
     const dictionary = new Dictionary();
     dictionary.#database = new DictionaryDatabase(null, async () => blob);
     return dictionary;
@@ -51,8 +53,10 @@ export class Dictionary {
    * clearly the one; or null when there is no such entry.
    */
   async reference(spellings, { lemma, meaning }) {
-    const articles = (await Promise.all(spellings.map((spelling) => this.#articles(spelling)))).flat();
     const name = normalizeWord(lemma.replace(/\(.*?\)/g, ""));
+    // The lemma's own words too: a pack may not list the forms, "went" under "go".
+    const words = new Set([...spellings.map(normalizeWord), name, name.replace(carried, ""), ...name.split(" ")]);
+    const articles = (await Promise.all([...words].map((word) => this.#articles(word)))).flat();
     const under = (headword) => articles.filter((article) => normalizeWord(article.lemma) === headword);
     const own = [under(name), under(name.replace(carried, ""))].find((found) => found.length);
     // Of an expression, the word that shares its meaning; it has to be closer, being only a part.
@@ -73,7 +77,7 @@ export class Dictionary {
       const search = async (word) => (await this.#database.lookup(word, [pack])).articles;
       const whole = await search(spelling);
       // l'air, s'écria: the word after the apostrophe.
-      this.#found.set(spelling, whole.length ? whole : await search(spelling.split(/['’]/).pop()));
+      this.#found.set(spelling, whole.length ? whole : await search(spelling.split("'").pop()));
     }
     return this.#found.get(spelling);
   }

@@ -296,8 +296,11 @@ the model: the entry whose sense is worded most like the explanation is the one.
 with that sense in bold: *son*, "sound", rather than *son*, "his". A sense
 matched by its wording can now and then be the wrong one. The prepared book
 quotes the senses, so passing one on means crediting the dictionary, as
-[below](#dictionaries). A book prepared before this gets the links by running
-the same command again; explanations already there are not asked for anew.
+[below](#dictionaries). For a book in another language, name a pack built with
+[DictionaryTool](DictionaryTool/README.md): `--dictionary
+DictionaryTool/English-Russian.sqlite3`; add the same pack in the app, or there
+is no entry to open. A book prepared before this gets the links by running the
+same command again; explanations already there are not asked for anew.
 
 Claude Code, Codex and other AI harnesses can do it without an API key, their
 own agents writing the explanations: [`Skill/`](Skill/README.md) is a skill to

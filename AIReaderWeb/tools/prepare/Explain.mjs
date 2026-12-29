@@ -3,6 +3,7 @@
 import { system, user } from "../../src/Domain/AI/ChatMessage.js";
 import { chat } from "../../src/Services/ChatApi.js";
 import { usesMock } from "../../src/Services/Settings.js";
+import { isMisnumbered } from "./Numbering.mjs";
 import { maxTokens, mockAnswer, question, readAnswer, systemPrompt } from "./Prompt.mjs";
 
 /** The first question, and two more about the words an answer left out. */
@@ -33,7 +34,9 @@ export async function explainPassage(settings, passage, free, waiting = () => {}
   const entries = [];
   for (let round = 0; round < rounds && free.size; round++) {
     const missing = free.size < passage.words.length ? [...free] : null;
-    entries.push(...readAnswer(await ask(settings, question(passage, missing), waiting), free));
+    const found = readAnswer(await ask(settings, question(passage, missing), waiting), free);
+    if (isMisnumbered(passage.text, found)) found.flatMap((entry) => entry.words).forEach((word) => free.add(word));
+    else entries.push(...found);
   }
   return entries;
 }

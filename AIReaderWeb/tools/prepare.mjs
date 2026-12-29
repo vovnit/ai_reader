@@ -26,11 +26,13 @@ Without an endpoint, for agents that explain the words themselves:
        prepare.mjs status book.epub                      how much is left
        prepare.mjs pack book.epub                        writes the prepared book
 
-Every form takes --language Russian and --output book.prepared.epub; give the same ones each time.`;
+Every form takes --language Russian and --output book.prepared.epub; give the same ones each time.
+What packs the book also takes --dictionary pack.sqlite3, to link the words to a
+dictionary other than the French one the apps ship with.`;
 
 /** Prepares `path` into `output` with the model in `settings`; returns how many words are still without an explanation. */
-export async function prepareBook({ book: path, output, agents, settings, stop, log = console.error }) {
-  const book = await Book.open(path, output, settings.language);
+export async function prepareBook({ book: path, output, dictionary, agents, settings, stop, log = console.error }) {
+  const book = await Book.open(path, output, settings.language, dictionary);
   const pending = book.pending();
   log(`${book.words} words, ${book.wordsLeft} to explain in ${pending.length} passages with ${agents} agents: `
     + `very roughly ${(book.wordsLeft * tokensPerWord).toLocaleString("en")} tokens with ${settings.model}.`);
@@ -59,7 +61,7 @@ async function prepareWithModel(path, output, agents, values) {
     stop.requested = true;
     console.error("Stopping once the answers on their way are in.");
   });
-  const missing = await prepareBook({ book: path, output, agents, settings, stop });
+  const missing = await prepareBook({ book: path, output, dictionary: values.dictionary, agents, settings, stop });
   console.error(`Wrote ${output}.${missing ? ` ${missing} words have no explanation; run again to ask about them.` : ""}`);
 }
 
@@ -80,6 +82,7 @@ async function main() {
       agents: { type: "string", default: "4" },
       agent: { type: "string", default: "1" },
       output: { type: "string" },
+      dictionary: { type: "string" },
       language: { type: "string", default: defaultAi.language },
       endpoint: { type: "string", default: defaultAi.endpoint },
       model: { type: "string", default: defaultAi.model },
@@ -96,7 +99,7 @@ async function main() {
   }
   const output = values.output ?? `${path.replace(/\.epub$/i, "")}.prepared.epub`;
   if (!command) return prepareWithModel(path, output, agents, values);
-  console.log(await commands[command](await Book.open(path, output, values.language), { agent, agents }));
+  console.log(await commands[command](await Book.open(path, output, values.language, values.dictionary), { agent, agents }));
 }
 
 if (import.meta.main) {

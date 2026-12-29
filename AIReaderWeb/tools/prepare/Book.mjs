@@ -4,16 +4,18 @@ import { openAsBlob } from "node:fs";
 import { rename, writeFile } from "node:fs/promises";
 import { loadDocument } from "../../src/Services/EpubLoader.js";
 import { Dictionary } from "./Dictionary.mjs";
+import { spellingsOf } from "./Numbering.mjs";
 import { packBook, preparedFiles } from "./Pack.mjs";
 import { passagesOf } from "./Passages.mjs";
 import { Progress } from "./Progress.mjs";
 
 export class Book {
-  static async open(path, output, language) {
+  /** `dictionary` is the pack file to link the words to, when it is not the bundled one. */
+  static async open(path, output, language, dictionary) {
     const epub = await openAsBlob(path);
     const document = await loadDocument(epub, { withImages: false });
     const book = new Book();
-    Object.assign(book, { epub, output, language, bookLanguage: document.language });
+    Object.assign(book, { epub, output, language, bookLanguage: document.language, dictionary });
     book.chapters = document.chapters.map((chapter) => chapter.text);
     book.passages = passagesOf(book.chapters, document.language);
     // Kept when the book is finished too: run again, the command asks nothing.
@@ -54,10 +56,10 @@ export class Book {
 
   /** Every passage's entries, each with its `dictionary` entry when there is one. Found anew for each packing, so a book explained before gets them too. */
   async #entriesWithReferences() {
-    const dictionary = await Dictionary.open(this.bookLanguage);
+    const dictionary = await Dictionary.open(this.bookLanguage, this.dictionary);
     const all = new Map();
     for (const passage of this.passages) {
-      const spellings = [...passage.text.matchAll(/([^\s[\]]+)\[\d+\]/g)].map(([, spelling]) => spelling);
+      const spellings = spellingsOf(passage.text);
       const entries = [];
       for (const entry of this.progress.entries(passage) ?? []) {
         const reference = await dictionary?.reference(entry.words.map((number) => spellings[number - 1]), entry);

@@ -1,8 +1,10 @@
 // What has been answered so far, a line of JSON per passage, written as the
 // answers arrive: a run that stops keeps what it paid for. A passage is
 // known again by its place, its text and the language, so a changed book or
-// another language is asked about afresh.
+// another language is asked about afresh, and so is a passage whose answer was
+// kept with its numbers slipped.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { isMisnumbered } from "./Numbering.mjs";
 
 export class Progress {
   #path;
@@ -17,7 +19,9 @@ export class Progress {
     for (const line of saved.split("\n")) {
       try {
         const { id, text, language: written, entries } = JSON.parse(line);
-        if (written === language) this.#answers.set(id, { text, entries });
+        if (written !== language) continue;
+        if (isMisnumbered(text, entries)) this.#answers.delete(id);
+        else this.#answers.set(id, { text, entries });
       } catch {}
     }
     // A run killed while writing leaves half a line; the next starts below it.

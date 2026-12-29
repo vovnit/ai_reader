@@ -4,6 +4,7 @@
 // a process of its own; what they share is the progress file, a line an
 // answer. `Skill/skills/prepare-book/SKILL.md` tells the agents how.
 import { stretches } from "./Agents.mjs";
+import { isMisnumbered, spellingsOf, strays } from "./Numbering.mjs";
 import { question, readAnswer, systemPrompt } from "./Prompt.mjs";
 
 /** Passages handed out at a time: about three hundred words. */
@@ -39,6 +40,10 @@ export function answer(book, content) {
     if (!passage) return `${id}: no such passage`;
     const free = book.left(passage);
     const entries = readAnswer(part, free);
+    if (isMisnumbered(passage.text, entries)) {
+      const [{ words: [number], lemma }] = strays(passage.text, entries);
+      return `${id}: not kept, the numbers slipped: ${number} is “${spellingsOf(passage.text)[number - 1]}”, not “${lemma}”. Answer again: ${[...book.left(passage)].join(", ")}`;
+    }
     if (entries.length) book.add(passage, entries);
     return `${id}: ${free.size ? `still to explain: ${[...free].join(", ")}` : "done"}`;
   });
