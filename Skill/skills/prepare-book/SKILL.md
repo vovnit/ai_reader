@@ -69,8 +69,8 @@ Give each this task, filled in and otherwise unchanged:
 >    END
 >    ```
 >    It names any words still to explain; hand in just those. If it says the
->    numbers slipped, answer that passage again, each number beside its own
->    word.
+>    numbers slipped, answer that passage again under its own key, each number
+>    beside its own word.
 > 4. Repeat 2 and 3 until `next` says the stretch is done, or you have done
 >    three rounds. Then stop and reply with one line: done, or more left.
 >

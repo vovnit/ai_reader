@@ -42,7 +42,7 @@ export function answer(book, content) {
     const entries = readAnswer(part, free);
     if (isMisnumbered(passage.text, entries)) {
       const [{ words: [number], lemma }] = strays(passage.text, entries);
-      return `${id}: not kept, the numbers slipped: ${number} is “${spellingsOf(passage.text)[number - 1]}”, not “${lemma}”. Answer again: ${[...book.left(passage)].join(", ")}`;
+      return `${id}: not kept, the numbers slipped or it answers another passage: ${number} is “${spellingsOf(passage.text)[number - 1]}”, not “${lemma}”. Answer again: ${[...book.left(passage)].join(", ")}`;
     }
     if (entries.length) book.add(passage, entries);
     return `${id}: ${free.size ? `still to explain: ${[...free].join(", ")}` : "done"}`;

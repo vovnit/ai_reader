@@ -90,6 +90,10 @@ function checkPassages() {
   const lemmas = ["no", "one", "be", "there", "when", "the", "old", "dog", "come", "home"];
   const numbered = (names) => names.map((lemma, index) => ({ words: [index + 1], lemma, form_note: "", meaning: "x" }));
   check("numbers that slipped are noticed", isMisnumbered(slip.text, numbered(["no one", ...lemmas.slice(2)])) && !isMisnumbered(slip.text, numbered(lemmas)));
+  const [other] = passagesOf(["Maybe they deserved it and maybe they didn’t."], "en");
+  check("an answer to another passage is noticed", isMisnumbered(other.text, numbered(lemmas.slice(0, 9))));
+  const [irregular] = passagesOf(["I’m sure he went home, but you’re not; she was."], "en");
+  check("irregular forms are not taken for a slip", !isMisnumbered(irregular.text, numbered(["be", "sure", "he", "go", "home", "but", "be", "not", "she", "be"])));
   check("an unreadable answer is no answer", readAnswer("Sorry", new Set([1])).length === 0);
 }
 
@@ -198,7 +202,7 @@ async function checkRun() {
     const second = byHand.passages[1];
     const spelled = [...second.text.matchAll(/([^\s[\]]+)\[/g)].map(([, word]) => word);
     const slipped = spelled.slice(1).map((word, index) => `${index + 1} | ${word} | | x`).join("\n");
-    check("an answer whose numbers slipped is not kept, and says where", answer(byHand, `=== ${second.id}\n${slipped}`)[0].includes(`not kept, the numbers slipped: 1 is “${spelled[0]}”, not “${spelled[1]}”`) && byHand.left(second).size === spelled.length);
+    check("an answer whose numbers slipped is not kept, and says where", answer(byHand, `=== ${second.id}\n${slipped}`)[0].includes(`not kept, the numbers slipped or it answers another passage: 1 is “${spelled[0]}”, not “${spelled[1]}”`) && byHand.left(second).size === spelled.length);
     byHand.progress.add(second, spelled.slice(1).map((lemma, index) => ({ words: [index + 1], lemma, form_note: "", meaning: "x" })));
     check("one kept before is asked for again", (await open()).left(second).size === spelled.length);
     check("an answer that names no passage keeps nothing", (() => { try { answer(byHand, "1 | le | | x"); } catch (error) { return error.message.includes("nothing was kept"); } })());
