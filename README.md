@@ -302,6 +302,27 @@ DictionaryTool/English-Russian.sqlite3`; add the same pack in the app, or there
 is no entry to open. A book prepared before this gets the links by running the
 same command again; explanations already there are not asked for anew.
 
+A server of your own can do the whole book for nothing, in one call. If it also
+has a decision model — one that picks from a list instead of writing, answering
+at `/systemone` beside `/chat/completions` — `--decide` lets a small writing
+model do well:
+
+```bash
+AIReaderWeb/build.sh prepare book.epub --endpoint http://hub.local/v1 \
+  --model gemma-4 --key-file ~/.config/ai-hub/key --decide --no-thinking \
+  --agents 6 --dictionary DictionaryTool/English-Russian.sqlite3 \
+  --dictionary DictionaryTool/English-English.sqlite3
+```
+
+Every word is then looked up first. The decision model says which neighbouring
+words are an expression the dictionary has, and which sense fits the sentence;
+for a word no dictionary has, it picks from the book's own earlier sentences and
+Wiktionary, which is sent that word alone, and never a name. The writing model
+gets the passage with what was picked. The first `--dictionary` is the one words
+are linked to; the others only fill its gaps. `--no-thinking` is for models that
+would think about every word before answering. On two home graphics cards this
+took about 3 seconds for 60 words, so 3 to 4 hours for a novel of 200,000.
+
 Claude Code, Codex and other AI harnesses can do it without an API key, their
 own agents writing the explanations: [`Skill/`](Skill/README.md) is a skill to
 install in them.

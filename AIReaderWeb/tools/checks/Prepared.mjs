@@ -124,12 +124,12 @@ async function checkService() {
   const server = createServer(async (request, response) => {
     let body = "";
     for await (const part of request) body += part;
-    const { messages, max_tokens } = JSON.parse(body);
+    const { messages, max_tokens, model } = JSON.parse(body);
     const text = messages[1].content;
     requests.push({ text, max_tokens, token: request.headers.authorization });
     const status = request.headers.authorization !== "Bearer good" ? 401 : requests.length === 1 ? 429 : 200;
     const whole = mockAnswer(text);
-    const content = requests.length === 2 ? whole.split("\n").slice(0, 2).join("\n") : whole;
+    const content = model === "idiom" ? "1,2,3,4,5 | il avoir l'air très content | | x" : requests.length === 2 ? whole.split("\n").slice(0, 2).join("\n") : whole;
     response.writeHead(status, { "Content-Type": "application/json" });
     response.end(JSON.stringify(status === 200 ? { choices: [{ message: { role: "assistant", content } }] } : { message: "no" }));
   });
@@ -141,8 +141,10 @@ async function checkService() {
   const entries = await explainPassage(settings, passage, free(), () => waits++);
   check("a busy service is waited for, and asked again only about the words left out", waits === 1 && requests.length === 3
     && requests[2].text.endsWith("Объясни только слова с номерами: 4, 5.") && entries.flatMap((found) => found.words).join() === "1,2,3,4,5", JSON.stringify(entries));
+  const stubborn = await explainPassage({ ...settings, model: "idiom" }, passage, free());
+  check("an idiom the model will not take apart is kept whole in the end", stubborn.length === 1 && stubborn[0].words.length === 5 && requests.length === 6, JSON.stringify(stubborn));
   const refused = await explainPassage({ ...settings, apiKey: "bad" }, passage, free(), () => waits++).catch((error) => error);
-  check("a wrong token ends the run at once", refused?.status === 401 && waits === 1 && requests.length === 4, `${refused}`);
+  check("a wrong token ends the run at once", refused?.status === 401 && waits === 1 && requests.length === 7, `${refused}`);
   server.closeAllConnections();
   server.close();
 }
@@ -165,7 +167,7 @@ async function checkRun() {
     const output = join(folder, "out.epub");
     writeFileSync(book, Buffer.from(await (await madeBook()).arrayBuffer()));
     const env = await freshEnv();
-    const settings = { ...env.settings.ai(), endpoint: mockEndpoint };
+    const settings = { ...env.settings.ai(), endpoint: mockEndpoint, decide: true };
     const stop = { requested: false };
     const lines = [];
     const run = (log) => prepareBook({ book, output, agents: 3, settings, stop, log });

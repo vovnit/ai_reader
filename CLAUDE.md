@@ -141,7 +141,8 @@ these, open every copy:
   word boundaries differ between the apps. Its `dictionary` names the headword
   and quotes the sense, since numbers in the pack change when it is rebuilt; the
   entry views show that sense in bold. The prompt has no twins; its mock is in
-  `tools/prepare/Prompt.mjs`, not in `MockAI`.
+  `tools/prepare/Prompt.mjs`, not in `MockAI`. Nor has what `--decide` gathers
+  beforehand (`Notes`, `Lexicon`, `Sources`, `Decisions`).
 - **A photographed page.** The finger finder, the word it points at and
   each word's place on the photo — `RGBImage`, `SkinMask`, `FingerShape`,
   `FingerFinder`, `PointedWord`, `PhotoWord`, `PhotoPassage` — are alike in

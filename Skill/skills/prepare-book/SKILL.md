@@ -39,7 +39,13 @@ If the user would rather pay an API than use this session, they set
 `MISTRAL_API_KEY` in their own shell and run
 `PREPARE "book.epub" --agents 8` themselves (`--endpoint` and `--model` for
 another service). Never ask for the key in the conversation. Nothing below is
-needed then.
+needed then: that one call goes through the whole book, and the same call
+continues it if it was stopped.
+
+The same goes for a model server of their own, which costs nothing: `--endpoint
+http://…/v1 --model NAME --key-file FILE`, and `--decide` if it has a decision
+model at `/v1/systemone`. Offer this first if you know they have one. You may
+start it yourself, in the background, since the key stays in its file.
 
 ## 2. Send out the agents
 

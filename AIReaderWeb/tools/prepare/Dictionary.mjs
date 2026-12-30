@@ -56,7 +56,7 @@ export class Dictionary {
     const name = normalizeWord(lemma.replace(/\(.*?\)/g, ""));
     // The lemma's own words too: a pack may not list the forms, "went" under "go".
     const words = new Set([...spellings.map(normalizeWord), name, name.replace(carried, ""), ...name.split(" ")]);
-    const articles = (await Promise.all([...words].map((word) => this.#articles(word)))).flat();
+    const articles = (await Promise.all([...words].map((word) => this.articles(word)))).flat();
     const under = (headword) => articles.filter((article) => normalizeWord(article.lemma) === headword);
     const own = [under(name), under(name.replace(carried, ""))].find((found) => found.length);
     // Of an expression, the word that shares its meaning; it has to be closer, being only a part.
@@ -72,7 +72,8 @@ export class Dictionary {
     return best.word ? { word: best.word, sense: best.sense } : null;
   }
 
-  async #articles(spelling) {
+  /** The articles for a written form, `{ lemma, partOfSpeech, senses }`. */
+  async articles(spelling) {
     if (!this.#found.has(spelling)) {
       const search = async (word) => (await this.#database.lookup(word, [pack])).articles;
       const whole = await search(spelling);

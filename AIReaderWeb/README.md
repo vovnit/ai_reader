@@ -92,6 +92,9 @@ costs. `tools/prepare.mjs` is the command and `tools/prepare/` its parts:
 `Passages` cuts the book, `Agents` shares it out, `Explain` and `Prompt` ask,
 `Numbering` notices an answer given to the wrong words, `Progress` keeps the
 answers, `Dictionary` links them to its entries, `Pack` writes the file.
+With `--decide`, `Notes` gathers what is known about a passage first: `Lexicon`
+looks words and expressions up, `Sources` finds what the dictionaries lack, and
+`Decisions` asks the model that picks between them.
 `ByHand` hands passages to agents that are a model themselves, for the
 [skill](../Skill/README.md). It lives here because it reads the book with this
 app's own loader, so its chapters and paragraphs are the ones the apps show.
