@@ -73,6 +73,9 @@ GtkWidget* rendered(Env& env, const LookupFeature& feature, Navigator& navigator
 
 void open(Env& env, Navigator& navigator, const LookupContext& context, const ReaderLink& link) {
     auto* feature = new LookupFeature(env, context, link.scope);
+    // Before the screen is drawn: what the book or the cache knows is there
+    // at once, and e-ink need not show "Looking up…" on the way to it.
+    feature->start();
     GtkWidget* body = Widgets::scrolled(rendered(env, *feature, navigator, link));
     GtkWidget* screen = Widgets::screen(context.word, body, [&navigator] { navigator.pop(); });
     Widgets::own(screen, feature);
@@ -82,7 +85,6 @@ void open(Env& env, Navigator& navigator, const LookupContext& context, const Re
     };
 
     navigator.push(screen);
-    feature->start();
 }
 
 }  // namespace LookupView

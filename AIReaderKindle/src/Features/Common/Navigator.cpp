@@ -79,6 +79,7 @@ void Navigator::tag(GtkWidget* screen, const std::string& tag) {
 void Navigator::showTop() {
     int count = depth();
     if (count == 0) return;
+    Widgets::paintSettled(notebook_);
     gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook_), count - 1);
     GtkWidget* top = gtk_notebook_get_nth_page(GTK_NOTEBOOK(notebook_), count - 1);
     auto* callback = static_cast<std::function<void()>*>(g_object_get_data(G_OBJECT(top), "aireader-on-return"));

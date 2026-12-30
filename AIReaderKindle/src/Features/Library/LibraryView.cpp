@@ -141,9 +141,7 @@ void open(Env& env, Navigator& navigator) {
     gtk_container_set_border_width(GTK_CONTAINER(list), Widgets::px(8));
 
     auto render = [&env, &navigator, feature, list] {
-        GList* children = gtk_container_get_children(GTK_CONTAINER(list));
-        for (GList* child = children; child; child = child->next) gtk_widget_destroy(GTK_WIDGET(child->data));
-        g_list_free(children);
+        Widgets::clear(list);
         if (feature->books().empty() && feature->cloudBooks().empty()) {
             GtkWidget* worm = gtk_alignment_new(0, 0, 0, 0);
             gtk_container_add(GTK_CONTAINER(worm), Bookworm::create(0, 9));

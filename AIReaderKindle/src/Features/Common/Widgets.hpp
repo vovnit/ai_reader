@@ -22,6 +22,14 @@ void connect(GtkWidget* widget, const char* signal, Action action);
 /// Runs `action` from the main loop, once the current signal handler is done.
 void later(Action action);
 
+/// Holds back painting of the widget's window until its layout has settled.
+/// Wrapped labels and the pages' footer take a second round to find their
+/// size, and e-ink shows each round as a refresh of its own. Call it before
+/// or just after changing what is on the screen.
+void paintSettled(GtkWidget* widget);
+/// Empties a container that is about to be filled anew.
+void clear(GtkWidget* container);
+
 /// Deletes `object` when `widget` is destroyed. A widget may own several
 /// objects; the key comes from the object, so no two ever share one.
 template <class T>

@@ -37,6 +37,29 @@ void later(Action action) {
     }, new Action(std::move(action)));
 }
 
+void paintSettled(GtkWidget* widget) {
+    static const char* const held = "aireader-paint-held";
+    GdkWindow* window = gtk_widget_get_toplevel(widget)->window;
+    if (!window || g_object_get_data(G_OBJECT(window), held)) return;
+    g_object_set_data(G_OBJECT(window), held, window);
+    // GTK paints straight after a layout, before any idle that would correct
+    // it, so priorities alone cannot order this; only GTK's own freeze can.
+    gdk_window_freeze_toplevel_updates_libgtk_only(window);
+    // Below everything a layout queues, `Pages::showRow` included.
+    g_idle_add_full(G_PRIORITY_LOW + 10, [](gpointer data) -> gboolean {
+        g_object_set_data(G_OBJECT(data), held, nullptr);
+        gdk_window_thaw_toplevel_updates_libgtk_only(GDK_WINDOW(data));
+        return FALSE;  // one-shot
+    }, g_object_ref(window), g_object_unref);
+}
+
+void clear(GtkWidget* container) {
+    paintSettled(container);
+    GList* children = gtk_container_get_children(GTK_CONTAINER(container));
+    for (GList* child = children; child; child = child->next) gtk_widget_destroy(GTK_WIDGET(child->data));
+    g_list_free(children);
+}
+
 double scale() { return scale_; }
 void setScale(double scale) { scale_ = scale; }
 int px(int desktopPixels) { return static_cast<int>(std::lround(desktopPixels * scale_)); }

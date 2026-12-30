@@ -42,9 +42,7 @@ void open(Env& env, Navigator& navigator, long long bookId) {
     gtk_container_set_border_width(GTK_CONTAINER(list), Widgets::px(12));
 
     auto render = [feature, list] {
-        GList* children = gtk_container_get_children(GTK_CONTAINER(list));
-        for (GList* child = children; child; child = child->next) gtk_widget_destroy(GTK_WIDGET(child->data));
-        g_list_free(children);
+        Widgets::clear(list);
         if (feature->lookups().empty()) {
             gtk_box_pack_start(GTK_BOX(list), Widgets::label("No words yet. Words you look up while reading collect here."), FALSE, FALSE, 0);
         }

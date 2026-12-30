@@ -127,7 +127,9 @@ GtkWidget* create(const std::string& title, const std::string& path) {
     GtkWidget* holder = gtk_vbox_new(FALSE, 0);
     gtk_widget_set_size_request(holder, width(), height());
     g_object_ref(holder);
-    g_idle_add(load, new Job{holder, title, path});
+    // After the shelf itself is painted, which `paintSettled` holds until
+    // everything of a higher priority is done: covers take a while to decode.
+    g_idle_add_full(G_PRIORITY_LOW + 20, load, new Job{holder, title, path}, nullptr);
     return holder;
 }
 

@@ -11,27 +11,11 @@ LookupFeature::LookupFeature(Env& env, LookupContext context, ReadingScope scope
 
 void LookupFeature::start() {
     if (explanation_) return;
-    if (!context_.place) return ask();
-    struct Prepared {
-        std::optional<WordExplanation> explanation;
-        std::vector<DictionaryLookup::Article> entry;
-    };
-    WordPlace place = *context_.place;
-    std::vector<DictionaryPack> packs = env_.packs.enabled();
-    Async::run<Prepared>(
-        [place, packs] {
-            Prepared prepared;
-            prepared.explanation = PreparedWords::explanation(place);
-            if (prepared.explanation) {
-                prepared.entry = DictionaryDatabase::shared().articlesFor(prepared.explanation->headword(), packs);
-            }
-            return prepared;
-        },
-        [this](Prepared prepared) {
-            if (!prepared.explanation) return ask();
-            explained(*prepared.explanation, std::move(prepared.entry));
-        },
-        alive_);
+    // Read here rather than on a thread: it is one file on the device, kept
+    // for the chapter's next words.
+    auto prepared = context_.place ? PreparedWords::explanation(*context_.place) : std::nullopt;
+    if (!prepared) return ask();
+    explained(*prepared, DictionaryDatabase::shared().articlesFor(prepared->headword(), env_.packs.enabled()));
 }
 
 void LookupFeature::ask() {

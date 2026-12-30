@@ -21,6 +21,8 @@ public:
     /// screen with no book open.
     LookupFeature(Env& env, LookupContext context, ReadingScope scope);
 
+    /// What the book or the cache knows is there when this returns; the
+    /// model's answer comes later, with `onChange`.
     void start();
 
     const LookupContext& context() const { return context_; }

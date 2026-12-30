@@ -39,14 +39,8 @@ GtkWidget* back(const Card& card) {
     return box;
 }
 
-void clear(GtkWidget* container) {
-    GList* children = gtk_container_get_children(GTK_CONTAINER(container));
-    for (GList* child = children; child; child = child->next) gtk_widget_destroy(GTK_WIDGET(child->data));
-    g_list_free(children);
-}
-
 void build(Board& board) {
-    clear(board.columns);
+    Widgets::clear(board.columns);
     board.fronts.clear();
     board.backs.clear();
     board.round = board.feature.roundNumber();

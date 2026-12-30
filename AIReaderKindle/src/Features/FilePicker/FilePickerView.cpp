@@ -48,9 +48,7 @@ struct Screen {
     void render() {
         gtk_label_set_text(GTK_LABEL(location), feature.directory().c_str());
         gtk_widget_set_sensitive(up, feature.canGoUp());
-        GList* children = gtk_container_get_children(GTK_CONTAINER(list));
-        for (GList* child = children; child; child = child->next) gtk_widget_destroy(GTK_WIDGET(child->data));
-        g_list_free(children);
+        Widgets::clear(list);
         if (feature.entries().empty()) {
             gtk_box_pack_start(GTK_BOX(list), Widgets::label("Nothing here to add."), FALSE, FALSE, Widgets::px(12));
         }

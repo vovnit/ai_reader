@@ -180,6 +180,7 @@ GtkWidget* create(GtkWidget* list) {
 
 void replace(GtkWidget* pages, GtkWidget* list) {
     State* state = stateOf(pages);
+    Widgets::paintSettled(pages);
     if (GtkWidget* old = state->list()) gtk_widget_destroy(old);
     gtk_container_add(GTK_CONTAINER(state->viewport), list);
     gtk_adjustment_set_value(state->adjustment(), 0);

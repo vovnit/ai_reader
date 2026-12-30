@@ -21,9 +21,7 @@ struct Screen {
     Screen(Env& env, const Seed& seed) : feature(env, seed.context, seed.scope), hint(seed.hint) {}
 
     void render() {
-        GList* children = gtk_container_get_children(GTK_CONTAINER(thread));
-        for (GList* child = children; child; child = child->next) gtk_widget_destroy(GTK_WIDGET(child->data));
-        g_list_free(children);
+        Widgets::clear(thread);
 
         auto add = [&](GtkWidget* widget) { gtk_box_pack_start(GTK_BOX(thread), widget, FALSE, FALSE, 0); };
         if (feature.turns().empty()) add(Widgets::markup("<i>" + Widgets::escape(hint) + "</i>"));

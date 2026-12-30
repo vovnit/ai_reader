@@ -21,9 +21,7 @@ struct Screen {
     Screen(const ReaderLink& link, std::string covers) : feature(link.scope), link(link), covers(std::move(covers)) {}
 
     void render() {
-        GList* children = gtk_container_get_children(GTK_CONTAINER(list));
-        for (GList* child = children; child; child = child->next) gtk_widget_destroy(GTK_WIDGET(child->data));
-        g_list_free(children);
+        Widgets::clear(list);
 
         auto add = [&](GtkWidget* widget) { gtk_box_pack_start(GTK_BOX(list), widget, FALSE, FALSE, 0); };
         if (feature.isSearching()) {

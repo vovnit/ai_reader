@@ -26,9 +26,7 @@ struct Screen {
     /// A free-text field until the endpoint has listed its models, then a
     /// button that opens the list.
     void rebuildModelPicker() {
-        GList* children = gtk_container_get_children(GTK_CONTAINER(modelHolder));
-        for (GList* child = children; child; child = child->next) gtk_widget_destroy(GTK_WIDGET(child->data));
-        g_list_free(children);
+        Widgets::clear(modelHolder);
 
         if (feature.models().empty()) {
             modelEntry = Widgets::entry(feature.settings().model);
